@@ -525,3 +525,6 @@ body.com-ide .area { margin-right: calc(var(--largura-ide) + var(--espaco)); }
 .problema .onde { color: var(--cores-textoSuave); font-family: var(--terminal-fonte); font-size: .9em; white-space: nowrap; }
 .problema .qual-painel { color: var(--cores-textoSuave); font-size: .85em; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .ide-problemas li.vazio { padding: 10px 14px; color: var(--cores-textoSuave); font-size: .9em; }
+.pedido-aparelho { padding: 22px 24px; max-width: 440px; }
+.pedido-aparelho h2 { margin: 0 0 8px; font-size: 1.25em; }
+.codigo-grande { font: 700 2.2em/1.2 var(--terminal-fonte); letter-spacing: .12em; text-align: center; padding: 10px; margin: 8px 0; border-radius: var(--raio); background: var(--cores-superficie); border: 1px solid var(--cores-borda); user-select: text; }

@@ -8,6 +8,11 @@ const os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const QR = require('qrcode');
+const { execFileSync } = require('child_process');
+const { criarSessao } = require('./ponte/sessao');
+const { criarAparelhos } = require('./ponte/aparelhos');
+const { criarPar } = require('./ponte/par');
+const { criarConta } = require('./ponte/conta');
 
 const RAIZ = path.join(__dirname, '..');
 const ARQUIVOS = {
@@ -61,7 +66,46 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
   };
 
   const mandar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-  const espalhar = (msg) => { for (const ws of clientes.keys()) mandar(ws, msg); };
+  // Todas as sessões ativas (página web, app direto, app pela conta) recebem o mesmo retrato.
+  const sessoes = new Set();
+  const espalhar = (msg) => { for (const s of sessoes) { try { s.mandar(msg); } catch {} } };
+  let nomeMac = null;
+  const nomeDoMac = () => { if (nomeMac) return nomeMac; try { nomeMac = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8' }).trim(); } catch { nomeMac = os.hostname(); } return nomeMac; };
+  const aparelhos = criarAparelhos({ pastaPrivada: app.getPath('userData'), enviar });
+
+  function novaSessao({ mandar: mandarSessao, aparelho }) {
+    const c = configCelular();
+    const reg = { mandar: mandarSessao };
+    const s = criarSessao({
+      mandar: mandarSessao, TMUX, tmuxArgs, pty, ambiente, idsConhecidos, somenteLeitura: !!c.somenteLeitura,
+      aoUso: () => { ultimoUso = Date.now(); },
+      aoPush: (token) => { if (aparelho) aparelhos.guardarPush(aparelho.chave, token); },
+    });
+    sessoes.add(reg);
+    enviar('celular:clientes', sessoes.size);
+    return {
+      receber: s.receber,
+      inicio: () => mandarSessao({ tipo: 'estado', ...snapshot, somenteLeitura: !!c.somenteLeitura }),
+      fechar: () => { s.fechar(); sessoes.delete(reg); enviar('celular:clientes', sessoes.size); },
+    };
+  }
+  const conta = criarConta({ pastaPrivada: app.getPath('userData'), ler, enviar, aparelhos, novaSessao, nomeDoMac });
+
+  // ---------- notificações no celular (pelo serviço de push do Expo) ----------
+  const estadosAntes = new Map();
+  async function notificarMudancas(snap) {
+    const destinos = aparelhos.comPush();
+    for (const p of snap.paineis || []) {
+      const agora = p.agente?.estado;
+      const antes = estadosAntes.get(p.id);
+      estadosAntes.set(p.id, agora);
+      if (!destinos.length || !antes || antes === agora || !['pede', 'pronto'].includes(agora)) continue;
+      if (configCelular().notificacoes === false) continue;
+      const corpo = agora === 'pede' ? 'pede você' : 'terminou';
+      const msgs = destinos.map((a) => ({ to: a.push, title: p.nome, body: `${corpo} · ${nomeDoMac()}`, sound: 'default', data: { painel: p.id, mac: aparelhos.identidade().pub } }));
+      fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(msgs) }).catch(() => {});
+    }
+  }
   const idsConhecidos = () => new Set((snapshot.paineis || []).map((p) => p.id));
   const ipDe = (req) => String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const bloqueado = (ip) => (falhas.get(ip)?.ate || 0) > Date.now();
@@ -73,7 +117,11 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
   }
   const aparelhoDe = (ua = '') => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : 'Navegador');
 
-  ipcMain.on('celular:estado', (_e, snap) => { snapshot = snap; espalhar({ tipo: 'estado', ...snapshot }); });
+  ipcMain.on('celular:estado', (_e, snap) => {
+    snapshot = snap;
+    espalhar({ tipo: 'estado', ...snapshot, somenteLeitura: !!configCelular().somenteLeitura });
+    notificarMudancas(snap);
+  });
 
   function tokenDe(req) {
     const url = new URL(req.url, 'http://x');
@@ -126,6 +174,13 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
     servidor.on('upgrade', (req, socket, head) => {
       const ip = ipDe(req);
+      // App nativo: sem cookie e sem Origin; quem prova é a chave do aparelho (cifra de ponta a ponta).
+      if (new URL(req.url, 'http://x').pathname === '/app') {
+        // O app no Android manda Origin = o próprio endereço do Mac; outro site nunca passa daqui.
+        if (bloqueado(ip) || req.headers.host !== hostValido || (req.headers.origin && req.headers.origin !== origemValida)) { socket.destroy(); return; }
+        wss.handleUpgrade(req, socket, head, (ws) => conectarApp(ws, ip));
+        return;
+      }
       const { cookie } = tokenDe(req);
       // Mesma origem, mesmo endereço e chave certa; senão, derruba.
       const ok = !bloqueado(ip) && req.headers.host === hostValido && req.headers.origin === origemValida
@@ -147,39 +202,28 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     return estadoAtual();
   }
 
-  function conectar(ws, { ip, aparelho, somenteLeitura }) {
+  // Página web no navegador do celular (cookie).
+  function conectar(ws, { ip, aparelho }) {
     const cliente = { id: crypto.randomBytes(6).toString('hex'), ip, aparelho, desde: Date.now() };
     clientes.set(ws, cliente);
     ultimoUso = Date.now();
-    enviar('celular:clientes', clientes.size);
     enviar('celular:conectou', cliente);
-    const terminais = new Map(); // id -> pty
-    mandar(ws, { tipo: 'estado', ...snapshot, somenteLeitura });
-    ws.on('message', (bruto) => {
-      let m;
-      try { m = JSON.parse(bruto); } catch { return; }
-      ultimoUso = Date.now();
-      if (m.tipo === 'abrir' && typeof m.id === 'string' && /^[\w-]{1,64}$/.test(m.id) && idsConhecidos().has(m.id)) {
-        terminais.get(m.id)?.kill();
-        const flags = [...(somenteLeitura ? ['read-only'] : []), ...(m.ajustar && !somenteLeitura ? [] : ['ignore-size'])];
-        const args = [...tmuxArgs, 'attach-session', ...(flags.length ? ['-f', flags.join(',')] : []), '-t', `=${m.id}`];
-        const p = pty.spawn(TMUX, args, { name: 'xterm-256color', cols: Math.max(20, m.cols || 80), rows: Math.max(5, m.rows || 30), env: ambiente() });
-        terminais.set(m.id, p);
-        p.onData((d) => mandar(ws, { tipo: 'dados', id: m.id, d }));
-        p.onExit(() => { if (terminais.get(m.id) === p) { terminais.delete(m.id); mandar(ws, { tipo: 'saiu', id: m.id }); } });
-      } else if (m.tipo === 'escrever') {
-        if (!somenteLeitura && typeof m.d === 'string' && m.d.length <= 64 * 1024) terminais.get(m.id)?.write(m.d);
-      } else if (m.tipo === 'tamanho') {
-        try { terminais.get(m.id)?.resize(Math.max(20, m.cols), Math.max(5, m.rows)); } catch {}
-      } else if (m.tipo === 'fechar') {
-        const p = terminais.get(m.id); terminais.delete(m.id); try { p?.kill(); } catch {}
-      }
+    const sessao = novaSessao({ mandar: (m) => mandar(ws, m) });
+    sessao.inicio();
+    ws.on('message', (bruto) => { let m; try { m = JSON.parse(bruto); } catch { return; } sessao.receber(m); });
+    ws.on('close', () => { clientes.delete(ws); sessao.fechar(); });
+  }
+
+  // App nativo pela rede (Tailscale ou Wi-Fi): tudo cifrado de ponta a ponta.
+  function conectarApp(ws, ip) {
+    const cliente = { id: crypto.randomBytes(6).toString('hex'), ip, aparelho: 'App', desde: Date.now() };
+    const par = criarPar({
+      aparelhos, via: 'direto', nomeDoMac, novaSessao: (o) => { cliente.aparelho = `App · ${o.aparelho?.nome || 'celular'}`; clientes.set(ws, cliente); enviar('celular:conectou', cliente); return novaSessao(o); },
+      enviarBruto: (dados) => { if (ws.readyState === 1) ws.send(dados); },
+      aoFim: () => { errou(ip); setTimeout(() => ws.close(), 100); },
     });
-    ws.on('close', () => {
-      clientes.delete(ws);
-      for (const p of terminais.values()) { try { p.kill(); } catch {} }
-      enviar('celular:clientes', clientes.size);
-    });
+    ws.on('message', (bruto) => par.receber(bruto.toString()));
+    ws.on('close', () => { clientes.delete(ws); par.fechar(); });
   }
 
   function desligar() {
@@ -220,6 +264,31 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     desligar();
     return estava ? ligar() : estadoAtual();
   });
+  // ---------- aparelhos (app) e conta ----------
+  ipcMain.handle('aparelhos:listar', () => aparelhos.listar());
+  ipcMain.handle('aparelhos:remover', (_e, chave) => { aparelhos.remover(String(chave)); return aparelhos.listar(); });
+  ipcMain.handle('aparelhos:responder', (_e, chave, sim) => aparelhos.responder(String(chave), !!sim));
+  ipcMain.handle('aparelhos:parear', async () => {
+    const r = conta.resumo();
+    const direto = servidor && info ? { host: info.host, porta: info.porta, rede: info.rede } : null;
+    if (!direto && !(r.entrou && r.relay)) return { erro: 'Ligue o "Ver no celular" (rede) ou entre com o GitHub (relay) antes de parear.' };
+    const p = aparelhos.novoPareamento();
+    const dados = { v: 1, mac: nomeDoMac(), chave: aparelhos.identidade().pub, token: p.token, ...(direto || {}), ...(r.entrou && r.relay ? { relay: r.relay, login: r.login } : {}) };
+    const link = `plexi://parear?d=${Buffer.from(JSON.stringify(dados)).toString('base64url')}`;
+    return { link, ate: p.ate, qr: await QR.toDataURL(link, { margin: 1, width: 320, errorCorrectionLevel: 'M' }), codigo: aparelhos.identidade().pub.slice(0, 8) };
+  });
+  ipcMain.handle('conta:estado', () => conta.resumo());
+  ipcMain.handle('conta:entrar', () => conta.comecarLogin());
+  ipcMain.handle('conta:sair', () => { conta.sair(); return conta.resumo(); });
+  ipcMain.handle('conta:configurar', (_e, { relay, githubClientId } = {}) => {
+    const c = ler('config.json'); c.conta ||= {};
+    if (typeof relay === 'string') c.conta.relay = relay.trim();
+    if (typeof githubClientId === 'string') c.conta.githubClientId = githubClientId.trim();
+    gravar('config.json', JSON.stringify(c, null, 2) + '\n');
+    conta.conectar();
+    return conta.resumo();
+  });
+
   ipcMain.handle('celular:novoToken', () => {
     novaChave();
     const estava = !!servidor;
@@ -227,7 +296,7 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     return estava ? ligar() : estadoAtual();
   });
 
-  return { desligar };
+  return { desligar: () => { desligar(); conta.desconectar(false); } };
 }
 
 module.exports = { criar };

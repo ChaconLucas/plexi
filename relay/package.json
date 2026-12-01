@@ -1,0 +1,11 @@
+{
+  "name": "plexi-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Liga o app do Plexi no celular ao Plexi do Mac pela conta do GitHub. Só repassa mensagens cifradas de ponta a ponta.",
+  "main": "servidor.js",
+  "scripts": { "start": "node servidor.js", "teste": "RELAY_DEV=1 node servidor.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "8.23.0" },
+  "license": "MIT"
+}

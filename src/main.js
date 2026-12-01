@@ -215,8 +215,23 @@ function empilhar(id, dados) {
 }
 
 const idValido = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
-ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows } = {}) => {
+
+// Shells instalados neste Mac (só esses podem ser escolhidos num painel).
+function listarShells() {
+  const caminhos = new Set();
+  try { for (const l of fs.readFileSync('/etc/shells', 'utf8').split('\n')) if (l.startsWith('/')) caminhos.add(l.trim()); } catch {}
+  for (const p of ['/opt/homebrew/bin', '/usr/local/bin']) for (const n of ['zsh', 'bash', 'fish', 'nu', 'pwsh', 'xonsh', 'elvish', 'dash']) caminhos.add(`${p}/${n}`);
+  const vistos = new Set();
+  return [...caminhos].filter((c) => { try { fs.accessSync(c, fs.constants.X_OK); return fs.statSync(c).isFile(); } catch { return false; } })
+    .map((c) => ({ nome: path.basename(c), caminho: c }))
+    .filter((s) => { const real = (() => { try { return fs.realpathSync(s.caminho); } catch { return s.caminho; } })(); if (vistos.has(real)) return false; vistos.add(real); return true; });
+}
+const NOMES_SHELL = { zsh: 'Zsh', bash: 'Bash', sh: 'sh', dash: 'Dash', fish: 'Fish', nu: 'Nushell', pwsh: 'PowerShell', xonsh: 'Xonsh', elvish: 'Elvish', tcsh: 'tcsh', csh: 'csh', ksh: 'Korn' };
+ipcMain.handle('sistema:shells', () => ({ padrao: SHELL, lista: listarShells().map((s) => ({ ...s, rotulo: NOMES_SHELL[s.nome] || s.nome })) }));
+ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows, shell } = {}) => {
   if (!idValido(id)) return { erro: 'id inválido' };
+  // Shell escolhido para o painel: só se estiver instalado.
+  const escolhido = typeof shell === 'string' && shell ? listarShells().find((s) => s.caminho === shell) : null;
   if (typeof comando !== 'string') comando = '';
   if (typeof pasta !== 'string') pasta = '~';
   const anterior = ptys.get(id);
@@ -227,7 +242,9 @@ ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows } = {}) 
   cols = Math.max(20, cols || 80);
   rows = Math.max(5, rows || 24);
   if (!existe) {
-    const r = await tmux(['new-session', '-d', '-s', id, '-c', dir, '-x', String(cols), '-y', String(rows), '-e', `PLEXI_PAINEL=${id}`]);
+    const login = escolhido && escolhido.nome !== 'elvish' ? ['-l'] : [];
+    const r = await tmux(['new-session', '-d', '-s', id, '-c', dir, '-x', String(cols), '-y', String(rows), '-e', `PLEXI_PAINEL=${id}`,
+      ...(escolhido ? ['-e', `SHELL=${escolhido.caminho}`, escolhido.caminho, ...login] : [])]);
     if (!r.ok) return { erro: r.erro };
     if (comando) await tmux(['send-keys', '-t', `=${id}:`, comando, 'Enter']);
   }

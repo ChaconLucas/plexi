@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('plexi', {
   caminhoDoArquivo: (arquivo) => { try { return webUtils.getPathForFile(arquivo); } catch { return ''; } },
   // sistema
   abrirComOMac: (ligar) => ipcRenderer.invoke('sistema:abrirComOMac', ligar),
+  shells: () => ipcRenderer.invoke('sistema:shells'),
   // celular
   celularLigar: () => ipcRenderer.invoke('celular:ligar'),
   celularDesligar: () => ipcRenderer.invoke('celular:desligar'),
@@ -71,5 +72,17 @@ contextBridge.exposeInMainWorld('plexi', {
   celularOpcoes: (opcoes) => ipcRenderer.invoke('celular:opcoes', opcoes),
   aoConectarCelular: ouvir('celular:conectou'),
   aoAlertaCelular: ouvir('celular:alerta'),
+  // app do celular e conta
+  aparelhosListar: () => ipcRenderer.invoke('aparelhos:listar'),
+  aparelhosRemover: (chave) => ipcRenderer.invoke('aparelhos:remover', chave),
+  aparelhosResponder: (chave, sim) => ipcRenderer.invoke('aparelhos:responder', chave, sim),
+  aparelhosParear: () => ipcRenderer.invoke('aparelhos:parear'),
+  aoPedidoAparelho: ouvir('aparelhos:pedido'),
+  aoAparelhosMudou: ouvir('aparelhos:mudou'),
+  contaEstado: () => ipcRenderer.invoke('conta:estado'),
+  contaEntrar: () => ipcRenderer.invoke('conta:entrar'),
+  contaSair: () => ipcRenderer.invoke('conta:sair'),
+  contaConfigurar: (opcoes) => ipcRenderer.invoke('conta:configurar', opcoes),
+  aoContaMudou: ouvir('conta:mudou'),
   aoClientesCelular: ouvir('celular:clientes'),
 });

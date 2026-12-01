@@ -383,3 +383,20 @@ extras.aoPainel.push((v) => {
     focar(v.id);
   });
 });
+
+// =====================================================================
+// Shells: abrir um painel em bash, zsh, fish, nushell, PowerShell…
+// =====================================================================
+let shellsDoMac = { lista: [] };
+extras.aoIniciar.push(async () => { shellsDoMac = await plexi.shells(); });
+extras.itensPaleta.push(() => shellsDoMac.lista.flatMap((s) => [
+  { grupo: 'Shell', texto: `Novo painel com ${s.rotulo} (${s.caminho})`, fazer: () => dividir('h', { shell: s.caminho }) },
+  { grupo: 'Shell', texto: `Nova aba com ${s.rotulo}`, fazer: () => novaAbaComShell(s.caminho) },
+]));
+function novaAbaComShell(caminho) {
+  const anterior = cfg.config.terminal?.shellPadrao;
+  cfg.config.terminal ||= {};
+  cfg.config.terminal.shellPadrao = caminho;
+  novaAba();
+  cfg.config.terminal.shellPadrao = anterior;
+}

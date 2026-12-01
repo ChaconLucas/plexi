@@ -31,9 +31,16 @@ personalizar inteiro, se você quiser.
 - **Problemas**: os erros de tsc, eslint, Next, Node e afins que aparecem em qualquer terminal viram uma lista; clicou, abre na linha certa, com sublinhado no editor.
 - **⌘-clique em `arquivo:linha`** no terminal abre no editor (ou no VS Code, se preferir).
 
-**Celular**
-- Ligue o servidor, aponte a câmera para o QR code e acompanhe os terminais e os agentes pelo navegador: veja a saída, digite e responda o Claude de qualquer lugar.
-- Escuta só no IP do Tailscale (ou da rede de casa) e exige uma chave secreta.
+**Celular** (app para Android e iPhone)
+- Pareie pelo QR code ou **entre com o GitHub**: o app acha seus Macs de qualquer lugar, sem estar na mesma rede.
+- Veja os agentes (quem trabalha, quem pede você), abra qualquer terminal, digite e responda o Claude.
+- **Notificação** no celular quando um agente termina ou pede você; tocar abre o terminal certo.
+- **Cifrado de ponta a ponta** (NaCl) direto ou pelo relay; celular novo pela conta só entra com a sua aprovação no Mac, conferindo um código de 6 dígitos.
+- Sem app? Também abre no navegador do celular (QR com chave secreta, só no Tailscale ou no Wi-Fi de casa).
+
+**Qualquer shell**
+- Cada painel pode abrir em zsh, bash, fish, sh, Nushell, PowerShell… (os que estiverem instalados). Escolha um padrão no Estúdio ou um por painel na paleta (⌘K).
+- O cabeçalho mostra o que está rodando com nome amigável: Node, Python, Docker, SSH, Vim, Git, Claude…
 
 **Do seu jeito (opcional)**
 - O padrão é neutro e sóbrio. No Estúdio (⌘,) dá para trocar tudo: 9 modelos prontos, vidro, imagem de fundo (e um tema montado com as cores dela), animações em ASCII, efeitos, 8 estilos de movimento, letreiro e animação de entrada, sons, fonte e cores do terminal.
@@ -44,7 +51,15 @@ personalizar inteiro, se você quiser.
 
 ![Estúdio de personalização](docs/estudio.png)
 
-## Instalar
+## Baixar
+
+Na página de [Releases](https://github.com/ChaconLucas/plexi/releases):
+
+- **Mac (Apple Silicon)**: `Plexi-<versão>-mac.zip`. Descompacte e arraste para Aplicativos. O app não é assinado pela Apple: na primeira vez o macOS bloqueia; vá em Ajustes do Sistema → Privacidade e Segurança → **Abrir mesmo assim**. Precisa do tmux (`brew install tmux`).
+- **Android**: `Plexi-<versão>.apk`. Abra no celular e permita instalar de fora da loja.
+- **iPhone**: em breve pelo TestFlight.
+
+## Gerar você mesmo
 
 Precisa de macOS (Apple Silicon), [Node.js](https://nodejs.org) 20+ e tmux.
 
@@ -53,10 +68,18 @@ brew install tmux
 git clone https://github.com/ChaconLucas/plexi.git
 cd plexi
 npm install
-npm run app     # gera o Plexi.app e instala em /Applications
-# ou, para rodar sem instalar:
-npm start
+npm run app     # gera o Plexi.app e instala em /Applications (ou: npm start)
 ```
+
+App do celular (Android):
+
+```sh
+cd celular-app
+npm install
+npm run apk     # precisa do Android SDK e do Java 17; assina com a sua própria chave
+```
+
+Relay (para o login com GitHub): veja [relay/README.md](relay/README.md).
 
 ## Atalhos
 

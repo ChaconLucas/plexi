@@ -359,8 +359,13 @@ function estudioTerminal() {
     i.addEventListener('input', () => definir(`terminal.cores.${k}`, i.value));
     return i;
   }));
-  const mudarConfig = (fn) => { fn(cfg.config); plexi.gravar('config.json', cfg.config); };
+  const mudarConfig = (fn) => { fn(cfg.config); plexi.gravar('config.json', cfg.config); setTimeout(gavetaPersonalizar, 60); };
   return [
+    h3('Shell'),
+    dica('Qual shell abre nos painéis novos. Para um painel só, use a paleta (⌘K → "Novo painel com…").'),
+    el('div', 'chips', {},
+      el('button', `chip${!cfg.config.terminal?.shellPadrao ? ' ativo' : ''}`, { texto: `Padrão do Mac (${(shellsDoMac.padrao || '').split('/').pop()})`, onclick: () => mudarConfig((c) => { c.terminal.shellPadrao = ''; }) }),
+      ...shellsDoMac.lista.map((s) => el('button', `chip${cfg.config.terminal?.shellPadrao === s.caminho ? ' ativo' : ''}`, { texto: s.rotulo, title: s.caminho, onclick: () => mudarConfig((c) => { c.terminal.shellPadrao = s.caminho; }) }))),
     h3('Letra'),
     el('div', 'controle', {}, el('label', '', { texto: 'Fonte' }), sel, el('span')),
     slider('Tamanho', 'terminal.tamanho', 9, 24, 0.5, 13, 'px'),

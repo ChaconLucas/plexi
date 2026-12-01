@@ -65,8 +65,11 @@ async function gavetaCelular() {
     window.publicarCelular();
     gavetaCelular();
   };
+  const app = await secaoApp();
   corpo.replaceChildren(
-    el('p', 'dica', { texto: 'Acompanhe os terminais e os agentes pelo navegador do celular: veja a saída, digite e responda o Claude de qualquer lugar.' }),
+    ...app,
+    el('h3', '', { texto: 'Pelo navegador (sem app)' }),
+    el('p', 'dica', { texto: 'Também dá para abrir no navegador do celular. O app usa esta mesma conexão para o modo pela rede.' }),
     el('div', 'linha', {},
       celular.ligado
         ? el('button', 'botao contorno perigo', { texto: 'Desligar', onclick: async () => { celular = await plexi.celularDesligar(); gavetaCelular(); } })
@@ -105,7 +108,94 @@ async function gavetaCelular() {
     el('button', 'botao contorno', { texto: 'Gerar chave nova', onclick: async () => { celular = await plexi.celularNovoToken(); avisoRapido('Chave nova. Escaneie o QR de novo.'); gavetaCelular(); } }),
   );
 }
-extras.gavetas.celular = { titulo: 'Ver no celular', desenhar: gavetaCelular };
+extras.gavetas.celular = { titulo: 'Celular', desenhar: gavetaCelular };
 extras.acoes.celular = () => abrirGaveta('celular');
 extras.rotulos.celular = 'Ver no celular';
 extras.aoIniciar.push(async () => { celular = await plexi.celularEstado(); atualizarBotaoCelular(); });
+
+// =====================================================================
+// App do celular (pareamento por QR) e conta do GitHub (relay)
+// =====================================================================
+let conta = { entrou: false };
+let pareando = null; // { qr, link, ate }
+let loginGithub = null; // { codigo, endereco }
+
+plexi.aoContaMudou((c) => { conta = c; if (c.entrou) loginGithub = null; if (gavetaAberta === 'celular') gavetaCelular(); });
+plexi.aoAparelhosMudou(() => { pareando = null; if (gavetaAberta === 'celular') gavetaCelular(); });
+extras.aoIniciar.push(async () => { conta = await plexi.contaEstado(); });
+
+// Aparelho novo pela conta: o Mac pergunta, mostrando o código que aparece igual no celular.
+plexi.aoPedidoAparelho((p) => {
+  document.querySelector('#pedido-aparelho')?.remove();
+  if (!p) return;
+  const caixa = el('div', 'paleta-fundo', { id: 'pedido-aparelho' },
+    el('div', 'paleta pedido-aparelho', {},
+      el('h2', '', { texto: 'Novo aparelho quer entrar' }),
+      el('p', '', { texto: `"${p.nome}" entrou com a sua conta do GitHub e quer ver seus terminais.` }),
+      el('p', 'dica', { texto: 'Confira se o código abaixo é o mesmo que aparece no celular:' }),
+      el('div', 'codigo-grande', { texto: `${p.codigo.slice(0, 3)} ${p.codigo.slice(3)}` }),
+      el('div', 'linha', { style: { justifyContent: 'flex-end', marginTop: '14px' } },
+        el('button', 'botao contorno', { texto: 'Recusar', onclick: () => { plexi.aparelhosResponder(p.chave, false); caixa.remove(); } }),
+        el('button', 'botao primario', { texto: 'Permitir', onclick: () => { plexi.aparelhosResponder(p.chave, true); caixa.remove(); avisoRapido(`${p.nome} autorizado`); } }))));
+  document.body.append(caixa);
+  plexi.notificar('Plexi', `${p.nome} quer entrar. Código ${p.codigo}`);
+});
+
+async function secaoApp() {
+  const lista = await plexi.aparelhosListar();
+  conta = await plexi.contaEstado();
+  const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca');
+  return [
+    el('h3', '', { texto: 'App do celular' }),
+    el('p', 'dica', { texto: 'O app do Plexi (Android e iPhone) conversa com este Mac cifrado de ponta a ponta, pela rede (Tailscale/Wi-Fi) ou pela sua conta do GitHub.' }),
+    pareando
+      ? el('div', '', {},
+        el('div', 'qr', {}, el('img', '', { src: pareando.qr, alt: 'QR code para parear o app' })),
+        el('p', 'dica', { texto: `No app, toque em "Parear com um Mac" e aponte para o QR. Vale por 10 minutos e só uma vez.` }),
+        el('button', 'botao contorno', { texto: 'Cancelar', onclick: () => { pareando = null; gavetaCelular(); } }))
+      : el('button', 'botao primario', { texto: 'Parear um celular', onclick: async () => {
+        const r = await plexi.aparelhosParear();
+        if (r.erro) return avisoRapido(r.erro, { erro: true, ms: 6000 });
+        pareando = r; gavetaCelular();
+      } }),
+    el('h3', '', { texto: `Aparelhos autorizados (${lista.length})` }),
+    ...(lista.length ? lista.map((a) => el('div', 'cartao', {},
+      el('div', 'titulo', {}, a.nome, el('span', 'etiqueta', { texto: a.via === 'conta' ? 'pela conta' : 'pelo QR' }), a.temPush ? el('span', 'etiqueta', { texto: 'notificações' }) : null),
+      el('div', 'sub', { texto: `autorizado ${quando(a.desde)} · visto ${quando(a.visto)}` }),
+      el('div', 'acoes', {}, el('button', 'botao contorno perigo', { texto: 'Tirar acesso', onclick: async (e) => {
+        if (!e.currentTarget.dataset.certeza) { e.currentTarget.dataset.certeza = '1'; e.currentTarget.textContent = 'Tirar mesmo?'; return; }
+        await plexi.aparelhosRemover(a.chave); gavetaCelular();
+      } })))) : [el('p', 'dica', { texto: 'Nenhum aparelho ainda.' })]),
+
+    el('h3', '', { texto: 'Conta (para usar de qualquer lugar)' }),
+    conta.entrou
+      ? el('div', 'cartao', {},
+        el('div', 'titulo', {}, `GitHub: ${conta.login || 'conectado'}`, el('span', `etiqueta ${conta.estado === 'conectado' ? 'cor' : ''}`, { texto: { conectado: 'online', conectando: 'conectando…', erro: 'erro', desligado: 'sem relay' }[conta.estado] || conta.estado })),
+        conta.erro ? el('div', 'sub', { texto: conta.erro, style: { color: 'var(--cores-perigo)' } }) : null,
+        el('div', 'sub', { texto: conta.relay ? `Relay: ${conta.relay}` : 'Falta o endereço do relay (abaixo).' }),
+        el('div', 'acoes', {}, el('button', 'botao contorno', { texto: 'Sair', onclick: async () => { conta = await plexi.contaSair(); gavetaCelular(); } })))
+      : loginGithub
+        ? el('div', 'cartao', {},
+          el('p', '', { texto: 'Abra o endereço abaixo e digite o código:' }),
+          el('div', 'codigo-grande', { texto: loginGithub.codigo }),
+          el('div', 'acoes', {},
+            el('button', 'botao primario', { texto: 'Abrir github.com/login/device', onclick: () => plexi.abrirLink(loginGithub.endereco) }),
+            el('button', 'botao contorno', { texto: 'Copiar código', onclick: () => { plexi.copiar(loginGithub.codigo); avisoRapido('Código copiado'); } })),
+          el('p', 'dica', { texto: 'Esperando você confirmar no GitHub…' }))
+        : el('button', 'botao primario', { texto: 'Entrar com o GitHub', onclick: async () => {
+          const r = await plexi.contaEntrar();
+          if (r.erro) return avisoRapido(r.erro, { erro: true, ms: 8000 });
+          loginGithub = r; plexi.copiar(r.codigo); plexi.abrirLink(r.endereco); gavetaCelular();
+        } }),
+    el('p', 'dica', { texto: 'O relay só junta aparelhos da mesma conta do GitHub e repassa mensagens que ele não consegue ler. Aparelho novo pela conta precisa da sua aprovação aqui no Mac.' }),
+    campoConta('Relay', 'relay', conta.relay, 'wss://seu-relay.exemplo.com/ws'),
+    campoConta('GitHub Client ID', 'githubClientId', '', conta.clientId ? '(configurado)' : 'Client ID do OAuth App'),
+  ];
+}
+
+function campoConta(rotulo, chave, valor, placeholder) {
+  const i = el('input', '', { type: 'text', value: valor || '', placeholder, spellcheck: 'false' });
+  i.addEventListener('keydown', (e) => e.stopPropagation());
+  i.addEventListener('change', async () => { conta = await plexi.contaConfigurar({ [chave]: i.value }); avisoRapido(`${rotulo} salvo`); gavetaCelular(); });
+  return el('div', 'controle', {}, el('label', '', { texto: rotulo }), i, el('span'));
+}

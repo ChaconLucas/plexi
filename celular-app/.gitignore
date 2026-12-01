@@ -1,0 +1,6 @@
+src/lib/terminal-html.js
+android/
+ios/
+.expo/
+node_modules/
+dist/

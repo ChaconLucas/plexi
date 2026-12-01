@@ -22,7 +22,9 @@ const ICONES = {
   min: '<svg viewBox="0 0 20 20"><path d="M3 7h4V3M17 7h-4V3M3 13h4v4M17 13h-4v4"/></svg>',
   fechar: '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>',
 };
-const SHELLS = /^-?(zsh|bash|fish|sh|login|tmux)$/;
+const SHELLS = /^-?(zsh|bash|fish|sh|dash|nu|pwsh|xonsh|elvish|tcsh|csh|ksh|login|tmux)$/;
+// Nomes amigáveis do que está rodando no painel.
+const PROGRAMAS = { node: 'Node', python: 'Python', python3: 'Python', ipython: 'IPython', ruby: 'Ruby', irb: 'Ruby', go: 'Go', cargo: 'Rust', rustc: 'Rust', docker: 'Docker', 'docker-compose': 'Docker', kubectl: 'Kubernetes', ssh: 'SSH', mosh: 'Mosh', vim: 'Vim', nvim: 'Neovim', nano: 'nano', emacs: 'Emacs', git: 'Git', lazygit: 'Lazygit', npm: 'npm', pnpm: 'pnpm', yarn: 'Yarn', bun: 'Bun', deno: 'Deno', psql: 'PostgreSQL', mysql: 'MySQL', 'redis-cli': 'Redis', sqlite3: 'SQLite', htop: 'htop', top: 'top', btop: 'btop', less: 'less', man: 'manual', make: 'make', java: 'Java', php: 'PHP', codex: 'Codex', gemini: 'Gemini', aider: 'Aider', tsc: 'TypeScript', next: 'Next', vite: 'Vite', expo: 'Expo', claude: 'Claude' };
 const novoId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const nomeBase = (p) => (p || '').replace(/\/+$/, '').split('/').pop() || '~';
 const encurtar = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~');
@@ -178,7 +180,7 @@ function programaIA(comando) {
 }
 
 function criarPainel(meta = {}, id = novoId()) {
-  estado.paineis[id] = { nome: meta.nome || '', cor: meta.cor || '', pasta: meta.pasta || cfg.config.novoPainel?.pasta || '~', comando: meta.comando || '' };
+  estado.paineis[id] = { nome: meta.nome || '', cor: meta.cor || '', pasta: meta.pasta || cfg.config.novoPainel?.pasta || '~', comando: meta.comando || '', shell: meta.shell ?? cfg.config.terminal?.shellPadrao ?? '' };
   criarVivo(id, !!meta.comando);
   return id;
 }
@@ -281,7 +283,9 @@ function atualizarCabecalho(v) {
   v.ia = ehIA;
   v.nomeEl.textContent = nomeDoPainel(v.id);
   const partes = [];
-  if (comando && !SHELLS.test(comando) && !ehIA) partes.push(comando);
+  if (comando && !SHELLS.test(comando) && !ehIA) partes.push(PROGRAMAS[comando] || comando);
+  const shell = estado.paineis[v.id]?.shell;
+  if (shell) partes.push(shell.split('/').pop());
   if (info.pasta) partes.push(encurtar(info.pasta));
   const titulo = (v.titulo || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
   if (ehIA && titulo && !/^claude( code)?$/i.test(titulo)) partes.unshift(titulo);
@@ -344,7 +348,7 @@ async function conectar(v) {
   v.el.querySelector('.encerrado')?.remove();
   const meta = estado.paineis[v.id];
   v.cols = v.term.cols; v.rows = v.term.rows;
-  const r = await plexi.abrir({ id: v.id, pasta: meta.pasta, comando: v.rodarComando ? meta.comando : '', cols: v.cols, rows: v.rows });
+  const r = await plexi.abrir({ id: v.id, pasta: meta.pasta, comando: v.rodarComando ? meta.comando : '', cols: v.cols, rows: v.rows, shell: meta.shell || '' });
   v.rodarComando = false;
   if (r?.erro) return avisoRapido(`Não abriu o terminal: ${r.erro}`, { erro: true });
   if (r?.novo) mostrarEntrada(v);
@@ -639,7 +643,7 @@ function dividir(dir, extra = {}) {
   const f = aba.focado || idsDe(aba.arvore)[0];
   const herdar = cfg.config.novoPainel?.herdarPasta !== false;
   const pasta = (herdar && (infoTmux[f]?.pasta || estado.paineis[f]?.pasta)) || cfg.config.novoPainel?.pasta || '~';
-  const n = criarPainel({ pasta, ...extra });
+  const n = criarPainel({ pasta, shell: estado.paineis[f]?.shell ?? '', ...extra });
   aba.arvore = substituir(aba.arvore, f, { tipo: 'divisao', dir, proporcao: 0.5, filhos: [{ tipo: 'painel', id: f }, { tipo: 'painel', id: n }] });
   aba.maximizado = null;
   aba.focado = n;
