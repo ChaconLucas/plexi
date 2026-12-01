@@ -1,0 +1,123 @@
+{
+  "nome": "Matrix",
+  "cores": {
+    "fundo": "rgba(0, 8, 2, 0.88)",
+    "superficie": "rgba(0, 40, 10, 0.45)",
+    "superficieForte": "rgba(0, 22, 6, 0.95)",
+    "borda": "rgba(0, 255, 120, 0.18)",
+    "texto": "#D9FFE6",
+    "textoSuave": "#6FCF8F",
+    "destaque": "#00FF88",
+    "destaque2": "#7CFFB2",
+    "foco": "#00FF88",
+    "perigo": "#FB7185",
+    "sucesso": "#86EFAC",
+    "alerta": "#E6FF00"
+  },
+  "paineis": [
+    "#00FF88",
+    "#7CFFB2",
+    "#00C46A",
+    "#B6FFCB",
+    "#00FFD5",
+    "#9BFF00",
+    "#4ADE80",
+    "#D9FFE6"
+  ],
+  "vidro": {
+    "desfoque": 22,
+    "brilho": 0.08,
+    "opacidade": 1,
+    "opacidadePaineis": 1,
+    "desfoquePaineis": 0,
+    "desfoqueDoMac": false,
+    "material": "under-window"
+  },
+  "forma": {
+    "raio": 12,
+    "espaco": 8,
+    "bordaFoco": 1.5,
+    "alturaAbas": 40,
+    "alturaCabecalho": 30
+  },
+  "fonte": {
+    "interface": "-apple-system, 'SF Pro Text', system-ui, sans-serif",
+    "tamanhoInterface": 12.5
+  },
+  "terminal": {
+    "fonte": "Menlo, monospace",
+    "tamanho": 13,
+    "alturaLinha": 1.15,
+    "espacoLetras": 0,
+    "cursor": "bar",
+    "cursorPisca": true,
+    "opacidadeInativo": 0.78,
+    "cores": {
+      "fundo": "rgba(0, 10, 3, 0.72)",
+      "texto": "#B6FFCB",
+      "cursor": "#00FF88",
+      "selecao": "rgba(0, 255, 136, 0.25)",
+      "preto": "#03210D",
+      "vermelho": "#7CFF6B",
+      "verde": "#00FF88",
+      "amarelo": "#C6FF66",
+      "azul": "#00D9A5",
+      "magenta": "#5CFFB0",
+      "ciano": "#00FFD5",
+      "branco": "#C8FFD9",
+      "pretoClaro": "#1F6B3A",
+      "vermelhoClaro": "#FDA4AF",
+      "verdeClaro": "#BBF7D0",
+      "amareloClaro": "#FEF3C7",
+      "azulClaro": "#BFDBFE",
+      "magentaClaro": "#F5D0FE",
+      "cianoClaro": "#A5F3FC",
+      "brancoClaro": "#FFFFFF"
+    }
+  },
+  "animacao": {
+    "duracaoMs": 160
+  },
+  "fundo": {
+    "imagem": "",
+    "imagemOpacidade": 0.4,
+    "imagemDesfoque": 0,
+    "imagemBrilho": 1,
+    "imagemSaturacao": 1,
+    "imagemAjuste": "cover",
+    "imagemMovimento": "parado",
+    "ascii": "matrix",
+    "asciiOpacidade": 0.45,
+    "asciiVelocidade": 1,
+    "asciiTamanho": 15,
+    "asciiCaracteres": "",
+    "gradiente": false,
+    "gradienteCores": [
+      "#5B21B6",
+      "#F472B6",
+      "#1A0B2E"
+    ],
+    "gradienteOpacidade": 0.45,
+    "gradienteVelocidade": 18
+  },
+  "efeitos": {
+    "scanlines": false,
+    "vinheta": 0.45,
+    "granulado": 0,
+    "brilhoTexto": 3
+  },
+  "movimento": {
+    "modelo": "glitch",
+    "velocidade": 1
+  },
+  "ascii": {
+    "entrada": "matrix",
+    "estilo": "bloco",
+    "texto": "{nome}",
+    "subtitulo": "{pasta} · {hora}",
+    "duracaoMs": 1300,
+    "abertura": true,
+    "textoAbertura": "PLEXI",
+    "frase": "wake up, neo…"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "atalhos": {
+    "dividirAoLado": "Cmd+D",
+    "dividirAbaixo": "Cmd+Shift+D",
+    "fecharPainel": "Cmd+W",
+    "novaAba": "Cmd+T",
+    "fecharAba": "Cmd+Shift+W",
+    "proximaAba": "Cmd+Shift+]",
+    "abaAnterior": "Cmd+Shift+[",
+    "maximizarPainel": "Cmd+Shift+Enter",
+    "focoEsquerda": "Cmd+Alt+Left",
+    "focoDireita": "Cmd+Alt+Right",
+    "focoCima": "Cmd+Alt+Up",
+    "focoBaixo": "Cmd+Alt+Down",
+    "renomearPainel": "Cmd+R",
+    "paleta": "Cmd+K",
+    "servidores": "Cmd+Shift+S",
+    "layouts": "Cmd+Shift+L",
+    "personalizar": "Cmd+,",
+    "salvarLayout": "Cmd+S",
+    "limparTerminal": "Cmd+Shift+K",
+    "fonteMaior": "Cmd+=",
+    "fonteMenor": "Cmd+-",
+    "fonteNormal": "Cmd+0"
+  },
+  "terminal": {
+    "opcaoComoMeta": false,
+    "shiftEnter": "\u001b\r",
+    "placaDeVideo": false,
+    "rolagemLinhas": 3
+  },
+  "avisos": {
+    "programas": "^(claude|codex|aider|gemini|\\d+\\.\\d+\\.\\d+)$",
+    "silencioMs": 3500,
+    "trabalhoMinimoMs": 2500,
+    "notificacaoDoMac": true,
+    "contadorNoDock": true
+  },
+  "servidores": {
+    "ignorar": ["limactl", "ControlCe", "rapportd", "Spotify", "figma_age", "Raycast", "Adobe", "Dropbox", "com.docke", "sharingd", "Microsoft", "Code\\x20H", "Electron", "Cursor", "logioptio", "OneDrive", "WhatsApp", "Telegram"],
+    "atualizarMs": 3000
+  },
+  "ia": {
+    "comando": "claude -p \"$PLEXI_PEDIDO\" --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob"
+  },
+  "novoPainel": {
+    "pasta": "~",
+    "herdarPasta": true
+  }
+}

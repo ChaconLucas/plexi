@@ -1,0 +1,13 @@
+#!/bin/sh
+# Avisa o Plexi que o Claude Code terminou ou está pedindo algo.
+# Uso nos hooks do Claude Code:  plexi-avisar pronto   (Stop)
+#                                plexi-avisar pede     (Notification)
+# Fora do Plexi (sem PLEXI_PAINEL) não faz nada.
+[ -z "$PLEXI_PAINEL" ] && exit 0
+pasta="$HOME/.config/plexi/avisos"
+mkdir -p "$pasta"
+dados=$(cat 2>/dev/null)
+[ -z "$dados" ] && dados=null
+printf '{"painel":"%s","tipo":"%s","dados":%s}\n' "$PLEXI_PAINEL" "${1:-pede}" "$dados" > "$pasta/.$PLEXI_PAINEL-$$.tmp"
+mv "$pasta/.$PLEXI_PAINEL-$$.tmp" "$pasta/$PLEXI_PAINEL-$$.json"
+exit 0

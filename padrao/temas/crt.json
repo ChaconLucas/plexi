@@ -1,0 +1,123 @@
+{
+  "nome": "CRT Retrô",
+  "cores": {
+    "fundo": "rgba(18, 10, 2, 0.95)",
+    "superficie": "rgba(60, 34, 4, 0.5)",
+    "superficieForte": "rgba(30, 18, 2, 0.97)",
+    "borda": "rgba(255, 176, 0, 0.2)",
+    "texto": "#FFE3A3",
+    "textoSuave": "#B88A3E",
+    "destaque": "#FFB000",
+    "destaque2": "#FFCC66",
+    "foco": "#FFB000",
+    "perigo": "#FB7185",
+    "sucesso": "#86EFAC",
+    "alerta": "#FBBF24"
+  },
+  "paineis": [
+    "#FFB000",
+    "#FFCC66",
+    "#FF8800",
+    "#FFE3A3",
+    "#E6A100",
+    "#FFD27F",
+    "#CC7A00",
+    "#FFF1CC"
+  ],
+  "vidro": {
+    "desfoque": 22,
+    "brilho": 0.08,
+    "opacidade": 1,
+    "opacidadePaineis": 1,
+    "desfoquePaineis": 0,
+    "desfoqueDoMac": false,
+    "material": "under-window"
+  },
+  "forma": {
+    "raio": 4,
+    "espaco": 8,
+    "bordaFoco": 1.5,
+    "alturaAbas": 40,
+    "alturaCabecalho": 30
+  },
+  "fonte": {
+    "interface": "-apple-system, 'SF Pro Text', system-ui, sans-serif",
+    "tamanhoInterface": 12.5
+  },
+  "terminal": {
+    "fonte": "'SF Mono', Menlo, monospace",
+    "tamanho": 13,
+    "alturaLinha": 1.15,
+    "espacoLetras": 0,
+    "cursor": "block",
+    "cursorPisca": true,
+    "opacidadeInativo": 0.78,
+    "cores": {
+      "fundo": "rgba(20, 10, 0, 0.82)",
+      "texto": "#FFB000",
+      "cursor": "#FFCC66",
+      "selecao": "rgba(255, 176, 0, 0.3)",
+      "preto": "#2A1800",
+      "vermelho": "#FF8800",
+      "verde": "#FFCC66",
+      "amarelo": "#FFE066",
+      "azul": "#E6A100",
+      "magenta": "#FFAA44",
+      "ciano": "#FFD27F",
+      "branco": "#FFE3A3",
+      "pretoClaro": "#6B4A10",
+      "vermelhoClaro": "#FDA4AF",
+      "verdeClaro": "#BBF7D0",
+      "amareloClaro": "#FEF3C7",
+      "azulClaro": "#BFDBFE",
+      "magentaClaro": "#F5D0FE",
+      "cianoClaro": "#A5F3FC",
+      "brancoClaro": "#FFFFFF"
+    }
+  },
+  "animacao": {
+    "duracaoMs": 160
+  },
+  "fundo": {
+    "imagem": "",
+    "imagemOpacidade": 0.4,
+    "imagemDesfoque": 0,
+    "imagemBrilho": 1,
+    "imagemSaturacao": 1,
+    "imagemAjuste": "cover",
+    "imagemMovimento": "parado",
+    "ascii": "nenhum",
+    "asciiOpacidade": 0.35,
+    "asciiVelocidade": 1,
+    "asciiTamanho": 14,
+    "asciiCaracteres": "",
+    "gradiente": false,
+    "gradienteCores": [
+      "#5B21B6",
+      "#F472B6",
+      "#1A0B2E"
+    ],
+    "gradienteOpacidade": 0.45,
+    "gradienteVelocidade": 18
+  },
+  "efeitos": {
+    "scanlines": true,
+    "vinheta": 0.6,
+    "granulado": 0.12,
+    "brilhoTexto": 4
+  },
+  "movimento": {
+    "modelo": "retro",
+    "velocidade": 1
+  },
+  "ascii": {
+    "entrada": "boot",
+    "estilo": "hash",
+    "texto": "{nome}",
+    "subtitulo": "{pasta} · {hora}",
+    "duracaoMs": 1300,
+    "abertura": true,
+    "textoAbertura": "PLEXI",
+    "frase": "vários terminais, nenhum cai"
+  }
+}

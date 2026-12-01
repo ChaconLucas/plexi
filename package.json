@@ -1,0 +1,40 @@
+{
+  "name": "plexi",
+  "version": "0.1.0",
+  "description": "Plexi: vários terminais juntos num app de vidro. Sessões que não morrem (tmux), layouts, servidores ligados, avisos do Claude Code e visual 100% personalizável, com ASCII e animações.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "Lucas Chacon",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^33.4.11"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "^1.1.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "@xterm/addon-webgl": "^0.18.0",
+    "@xterm/xterm": "^5.5.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChaconLucas/plexi"
+  },
+  "keywords": [
+    "terminal",
+    "tmux",
+    "electron",
+    "xterm",
+    "multiplexer",
+    "ascii",
+    "claude-code",
+    "macos"
+  ]
+}

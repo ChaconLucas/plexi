@@ -1,0 +1,7 @@
+/*
+  CSS livre do Plexi: tudo aqui vale por cima do visual padrão e recarrega na hora.
+  Cada token do tema.json vira uma variável: cores.destaque → var(--cores-destaque),
+  forma.raio → var(--forma-raio) (número puro; use calc(var(--forma-raio) * 1px)).
+  Classes úteis: .barra-abas .aba .aba.ativa .painel .painel.focado .cabecalho
+  .gaveta .paleta .botao. Veja LEIA-ME-IA.md.
+*/

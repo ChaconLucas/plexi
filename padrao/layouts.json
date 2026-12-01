@@ -1,0 +1,19 @@
+[
+  {
+    "nome": "Exemplo: 3 terminais",
+    "cor": "#C084FC",
+    "arvore": {
+      "tipo": "divisao", "dir": "h", "proporcao": 0.55,
+      "filhos": [
+        { "tipo": "painel", "nome": "Claude", "cor": "#F472B6", "pasta": "~/Code", "comando": "" },
+        {
+          "tipo": "divisao", "dir": "v", "proporcao": 0.5,
+          "filhos": [
+            { "tipo": "painel", "nome": "Servidor", "cor": "#34D399", "pasta": "~/Code", "comando": "" },
+            { "tipo": "painel", "nome": "Git", "cor": "#60A5FA", "pasta": "~/Code", "comando": "" }
+          ]
+        }
+      ]
+    }
+  }
+]
