@@ -67,5 +67,9 @@ contextBridge.exposeInMainWorld('plexi', {
   celularRede: (rede) => ipcRenderer.invoke('celular:rede', rede),
   celularNovoToken: () => ipcRenderer.invoke('celular:novoToken'),
   celularPublicar: (snap) => ipcRenderer.send('celular:estado', snap),
+  celularDesconectar: (id) => ipcRenderer.invoke('celular:desconectar', id),
+  celularOpcoes: (opcoes) => ipcRenderer.invoke('celular:opcoes', opcoes),
+  aoConectarCelular: ouvir('celular:conectou'),
+  aoAlertaCelular: ouvir('celular:alerta'),
   aoClientesCelular: ouvir('celular:clientes'),
 });

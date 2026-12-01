@@ -13,7 +13,7 @@
   "type": "commonjs",
   "devDependencies": {
     "electron": "^44.11.6",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^26.18.1"
   },
   "dependencies": {
     "@lydell/node-pty": "^1.1.0",
@@ -26,7 +26,8 @@
     "ws": "^8.23.0"
   },
   "allowScripts": {
-    "electron@44.11.6": true
+    "electron@44.11.6": true,
+    "electron-winstaller": false
   },
   "private": true,
   "repository": {
@@ -80,6 +81,16 @@
         "NSHumanReadableCopyright": "MIT · Lucas Chacon",
         "LSApplicationCategoryType": "public.app-category.developer-tools"
       }
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "loadBrowserProcessSpecificV8Snapshot": false,
+      "grantFileProtocolExtraPrivileges": true
     }
   }
 }

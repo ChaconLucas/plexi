@@ -208,7 +208,10 @@ function criarVivo(id, rodarComando = false) {
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => { if (ev.metaKey || !ev.button) plexi.abrirLink(uri); }));
+  // Links só abrem com ⌘-clique e só se forem http(s), inclusive os links "escondidos" (OSC 8).
+  const abrirSeguro = (ev, uri) => { if (ev?.metaKey && /^https?:\/\//i.test(uri)) plexi.abrirLink(uri); };
+  term.loadAddon(new WebLinksAddon.WebLinksAddon(abrirSeguro));
+  term.options.linkHandler = { activate: abrirSeguro, allowNonHttpProtocols: false };
 
   const v = { id, el: raiz, corpo, cabecalho, nomeEl: nome, detalheEl: detalhe, selo, seloIA, btnMax, term, fit, extrasEl, acoesEl: acoes,
     aberto: false, cols: 0, rows: 0, aviso: null, inicio: 0, ultimo: 0, rodarComando, titulo: '' };

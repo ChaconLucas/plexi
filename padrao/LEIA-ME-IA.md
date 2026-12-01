@@ -83,12 +83,12 @@ Você pode **criar tokens novos** no `tema.json` e usá-los no `estilo.css`.
 
 - `sons`: `ligado`, `estilo` (`sino`, `gota`, `moeda`, `acorde`, `oitoBits`, `suave`, `clique`), `volume` (0–1), `terminou`, `pede`.
 - `janela`: `atalhoGlobal` (ex.: `Ctrl+Alt+Space`, vazio desliga), `estiloQuake` (desce do topo), `alturaQuake` (0–1).
-- `celular`: `rede` (`tailscale` ou `local`), `porta`. O `token` é a chave secreta do celular: **nunca mostre nem mude**.
+- `celular`: `rede` (`tailscale` ou `local`), `porta`, `somenteLeitura`, `desligarSemUsoMin`. A chave secreta do celular **não** fica nesta pasta.
 - `editor`: `largura` (0.25–0.85 da janela), `fonteTamanho`, `abrirNoVSCode` (⌘-clique abre no VS Code).
 
 ## Regras
 
 - Mantenha os JSON válidos (sem comentários e sem vírgula sobrando). Se quebrar, o Plexi avisa e mantém o anterior.
 - Mude só o que foi pedido e diga em 1–3 frases o que mudou.
-- Não mexa em `estado.json` nem em `celular.token`.
+- Não mexa em `estado.json`.
 - O visual padrão é neutro e profissional; só deixe chamativo se o pedido disser.

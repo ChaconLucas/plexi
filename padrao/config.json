@@ -68,7 +68,7 @@
     "atualizarMs": 3000
   },
   "ia": {
-    "comando": "claude -p \"$PLEXI_PEDIDO\" --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob"
+    "comando": "claude -p \"$PLEXI_PEDIDO\" --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob --disallowedTools Bash,WebFetch,WebSearch"
   },
   "novoPainel": {
     "pasta": "~",

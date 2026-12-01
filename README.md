@@ -105,6 +105,10 @@ para uma IA ler e editar.
 - Editor: [Monaco](https://microsoft.github.io/monaco-editor/). Celular: HTTP + WebSocket ([ws](https://github.com/websockets/ws)) com chave secreta.
 - Sem conta, sem telemetria. Tudo local.
 
+## Segurança
+
+Veja o [SECURITY.md](SECURITY.md): isolamento da janela, fuses do Electron, editor limitado à sua pasta e sem pastas de chaves, e o celular com chave secreta, só no Tailscale, conferência de origem, bloqueio de tentativas e modo só olhar.
+
 ## Licença
 
 MIT

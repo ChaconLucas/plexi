@@ -30,23 +30,41 @@ function instalar({ tmux, janela, ler, SHELL }) {
   });
 
   // ---------- busca em todos os terminais ----------
+  const idValido = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
   ipcMain.handle('tmux:capturar', async (_e, ids) => {
     const saida = {};
-    await Promise.all(ids.map(async (id) => {
+    await Promise.all((Array.isArray(ids) ? ids : []).filter(idValido).slice(0, 100).map(async (id) => {
       const r = await tmux(['capture-pane', '-p', '-J', '-S', '-5000', '-t', `=${id}:`]);
       if (r.ok) saida[id] = r.saida;
     }));
     return saida;
   });
   ipcMain.handle('tmux:procurar', async (_e, id, termo) => {
+    if (!idValido(id) || typeof termo !== 'string') return false;
     await tmux(['copy-mode', '-t', `=${id}:`]);
     await tmux(['send-keys', '-t', `=${id}:`, '-X', 'search-backward-text', termo]);
     return true;
   });
 
   // ---------- arquivos (IDE leve) ----------
+  // O editor só mexe dentro da pasta pessoal e nunca nas pastas de chaves e senhas.
+  const CASA_USUARIO = fs.realpathSync(os.homedir());
+  const PROIBIDAS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', '.git-credentials',
+    'Library/Keychains', 'Library/Cookies', 'Library/Application Support/Google/Chrome', 'Library/Mail', 'Library/Messages',
+    '.config/gh', '.config/gcloud', '.password-store'].map((p) => path.join(CASA_USUARIO, p));
+  function permitido(caminho) {
+    if (typeof caminho !== 'string' || !path.isAbsolute(caminho)) return null;
+    let real;
+    try { real = fs.realpathSync(caminho); } catch { real = path.resolve(caminho); }
+    if (real !== CASA_USUARIO && !real.startsWith(CASA_USUARIO + path.sep)) return null;
+    if (PROIBIDAS.some((p) => real === p || real.startsWith(p + path.sep))) return null;
+    return real;
+  }
+  const negado = { erro: 'O editor do Plexi não abre esse lugar (fora da sua pasta ou com chaves e senhas).' };
   const OCULTAR = new Set(['.git', 'node_modules', '.next', 'dist', 'build', '.turbo', '.cache', 'coverage', '.DS_Store', '__pycache__', '.venv', 'Pods', '.expo']);
   ipcMain.handle('arquivo:listar', async (_e, pasta) => {
+    pasta = permitido(pasta);
+    if (!pasta) return negado;
     try {
       const itens = await fs.promises.readdir(pasta, { withFileTypes: true });
       return itens
@@ -56,6 +74,8 @@ function instalar({ tmux, janela, ler, SHELL }) {
     } catch (e) { return { erro: e.message }; }
   });
   ipcMain.handle('arquivo:ler', async (_e, caminho) => {
+    caminho = permitido(caminho);
+    if (!caminho) return negado;
     try {
       const st = await fs.promises.stat(caminho);
       if (st.isDirectory()) return { erro: 'É uma pasta' };
@@ -66,15 +86,24 @@ function instalar({ tmux, janela, ler, SHELL }) {
     } catch (e) { return { erro: e.message }; }
   });
   ipcMain.handle('arquivo:gravar', async (_e, caminho, texto) => {
-    try { await fs.promises.writeFile(caminho, texto); return { ok: true, mtime: (await fs.promises.stat(caminho)).mtimeMs }; }
+    caminho = permitido(caminho);
+    if (!caminho || typeof texto !== 'string') return negado;
+    try {
+      const st = await fs.promises.stat(caminho).catch(() => null);
+      if (st && !st.isFile()) return { erro: 'Não é um arquivo' };
+      await fs.promises.writeFile(caminho, texto); return { ok: true, mtime: (await fs.promises.stat(caminho)).mtimeMs }; }
     catch (e) { return { erro: e.message }; }
   });
-  ipcMain.handle('arquivo:existe', (_e, caminho) => { try { return fs.statSync(caminho).isFile(); } catch { return false; } });
+  ipcMain.handle('arquivo:existe', (_e, caminho) => { const c = permitido(caminho); try { return !!c && fs.statSync(c).isFile(); } catch { return false; } });
   ipcMain.handle('git:raiz', async (_e, pasta) => {
+    if (typeof pasta !== 'string' || !path.isAbsolute(pasta)) return os.homedir();
     const r = await rodar('git', ['-C', pasta, 'rev-parse', '--show-toplevel']);
     return r.ok ? r.saida.trim() : pasta;
   });
   ipcMain.on('sistema:abrirNoVSCode', (_e, caminho, linha) => {
+    caminho = permitido(caminho);
+    if (!caminho) return;
+    linha = Number.isInteger(Number(linha)) ? Number(linha) : 0;
     const alvo = linha ? `${caminho}:${linha}` : caminho;
     spawn(SHELL, ['-lc', 'code -g "$PLEXI_ALVO" || open -a "Visual Studio Code" "$PLEXI_ARQ"'], { env: { ...process.env, PLEXI_ALVO: alvo, PLEXI_ARQ: caminho }, detached: true, stdio: 'ignore' }).unref();
   });

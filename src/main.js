@@ -6,6 +6,18 @@ const fs = require('fs');
 const os = require('os');
 const { execFile, execFileSync, spawn } = require('child_process');
 const pty = require('@lydell/node-pty');
+// Segurança: só a página do próprio Plexi conversa com o processo principal.
+const PAGINA = require('url').pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
+function confiavel(e) {
+  const url = e?.senderFrame?.url || '';
+  return url === PAGINA || url.startsWith(PAGINA + '#') || url.startsWith(PAGINA + '?');
+}
+{
+  const handle = ipcMain.handle.bind(ipcMain);
+  const on = ipcMain.on.bind(ipcMain);
+  ipcMain.handle = (canal, fn) => handle(canal, (e, ...a) => { if (!confiavel(e)) throw new Error('Plexi: pedido de origem não confiável'); return fn(e, ...a); });
+  ipcMain.on = (canal, fn) => on(canal, (e, ...a) => { if (confiavel(e)) fn(e, ...a); });
+}
 const extrasMain = require('./extras-main');
 const celular = require('./celular-servidor');
 
@@ -58,6 +70,7 @@ function migrarDaMesa() {
 
 function prepararCasa() {
   migrarDaMesa();
+  fs.mkdirSync(CASA, { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(CASA, 'temas'), { recursive: true });
   fs.mkdirSync(path.join(CASA, 'avisos'), { recursive: true });
   for (const f of ['tema.json', 'estilo.css', 'config.json', 'layouts.json', 'tmux.conf', 'favoritos.json']) {
@@ -69,6 +82,7 @@ function prepararCasa() {
   for (const t of fs.readdirSync(path.join(PADRAO, 'temas'))) {
     fs.copyFileSync(path.join(PADRAO, 'temas', t), path.join(CASA, 'temas', t));
   }
+  protegerCasa();
   // config.json e tema.json: completa com chaves novas sem mexer no que ele já mudou.
   for (const f of ['config.json', 'tema.json']) {
     try {
@@ -99,8 +113,20 @@ function ler(nome, json = true) {
 function gravar(nome, texto) {
   const destino = path.join(CASA, nome);
   const tmp = destino + '.tmp-' + process.pid;
-  fs.writeFileSync(tmp, texto);
+  fs.writeFileSync(tmp, texto, { mode: 0o600 });
   fs.renameSync(tmp, destino);
+}
+
+// A pasta guarda a chave do celular: só o dono lê.
+function protegerCasa() {
+  try { fs.chmodSync(CASA, 0o700); } catch {}
+  const andar = (pasta) => {
+    for (const i of fs.readdirSync(pasta, { withFileTypes: true })) {
+      const c = path.join(pasta, i.name);
+      try { i.isDirectory() ? (fs.chmodSync(c, 0o700), andar(c)) : fs.chmodSync(c, 0o600); } catch {}
+    }
+  };
+  try { andar(CASA); } catch {}
 }
 
 function lerTudo() {
@@ -188,7 +214,11 @@ function empilhar(id, dados) {
   }
 }
 
-ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows }) => {
+const idValido = (id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id);
+ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows } = {}) => {
+  if (!idValido(id)) return { erro: 'id inválido' };
+  if (typeof comando !== 'string') comando = '';
+  if (typeof pasta !== 'string') pasta = '~';
   const anterior = ptys.get(id);
   if (anterior) { ptys.delete(id); try { anterior.kill(); } catch {} }
   const existe = (await tmux(['has-session', '-t', `=${id}`])).ok;
@@ -214,18 +244,19 @@ ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows }) => {
   return { novo: !existe };
 });
 
-ipcMain.on('pty:escrever', (_e, id, dados) => { ptys.get(id)?.write(dados); });
+ipcMain.on('pty:escrever', (_e, id, dados) => { if (typeof dados === 'string') ptys.get(id)?.write(dados); });
 ipcMain.on('pty:redimensionar', (_e, id, cols, rows) => {
   try { ptys.get(id)?.resize(Math.max(20, cols), Math.max(5, rows)); } catch {}
 });
 ipcMain.handle('pty:fechar', async (_e, id, matar) => {
+  if (!idValido(id)) return false;
   const p = ptys.get(id);
   ptys.delete(id);
   try { p?.kill(); } catch {}
   if (matar) await tmux(['kill-session', '-t', `=${id}`]);
   return true;
 });
-ipcMain.handle('tmux:limpar', (_e, id) => tmux(['clear-history', '-t', `=${id}:`]));
+ipcMain.handle('tmux:limpar', (_e, id) => (idValido(id) ? tmux(['clear-history', '-t', `=${id}:`]) : false));
 
 // O que roda em cada painel e em qual pasta (para o cabeçalho, os avisos e os layouts).
 ipcMain.handle('tmux:info', async () => {
@@ -325,6 +356,11 @@ ipcMain.handle('servidores:listar', async () => {
 });
 
 ipcMain.handle('servidores:desligar', async (_e, pid) => {
+  // Só desliga quem está mesmo escutando numa porta TCP agora.
+  pid = Number(pid);
+  if (!Number.isInteger(pid) || pid <= 1) return { erro: 'processo inválido' };
+  const escutando = await rodar('/usr/sbin/lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-a', '-p', String(pid), '-t']);
+  if (!escutando.trim()) return { erro: 'esse processo não está escutando em nenhuma porta' };
   const ps = await rodar('/bin/ps', ['-o', 'ppid=,command=', '-p', String(pid)]);
   const m = ps.trim().match(/^(\d+)\s+(.*)$/);
   try { process.kill(pid, 'SIGTERM'); } catch (e) { return { erro: e.message }; }
@@ -356,7 +392,7 @@ ipcMain.handle('tema:salvarComo', (_e, nome) => {
   const tema = ler('tema.json');
   tema.nome = nome;
   const arquivo = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'meu-tema';
-  fs.writeFileSync(path.join(CASA, 'temas', `${arquivo}.json`), JSON.stringify(tema, null, 2) + '\n');
+  fs.writeFileSync(path.join(CASA, 'temas', `${arquivo}.json`), JSON.stringify(tema, null, 2) + '\n', { mode: 0o600 });
   return arquivo;
 });
 ipcMain.handle('tema:padrao', () => {
@@ -399,7 +435,7 @@ ipcMain.handle('fundo:lista', () => {
   const pasta = path.join(CASA, 'fundos');
   try { return fs.readdirSync(pasta).filter((f) => /\.(png|jpe?g|gif|webp|avif|heic)$/i.test(f)).map((f) => path.join(pasta, f)); } catch { return []; }
 });
-ipcMain.on('sistema:copiar', (_e, texto) => clipboard.writeText(texto));
+ipcMain.on('sistema:copiar', (_e, texto) => { if (typeof texto === 'string' && texto.length <= 1024 * 1024) clipboard.writeText(texto); });
 ipcMain.on('sistema:abrirLink', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on('sistema:abrirArquivo', (_e, nome) => shell.openPath(nome ? path.join(CASA, path.basename(nome)) : CASA));
 ipcMain.on('sistema:notificar', (_e, titulo, corpo) => {
@@ -414,9 +450,10 @@ ipcMain.on('sistema:contador', (_e, n) => { app.dock?.setBadge(n > 0 ? String(n)
 let ia = null;
 ipcMain.handle('ia:pedir', (_e, pedido) => {
   if (ia) return { erro: 'Já tem um pedido rodando.' };
+  if (typeof pedido !== 'string' || !pedido.trim() || pedido.length > 4000) return { erro: 'Pedido vazio ou grande demais.' };
   let comando;
   try { comando = ler('config.json').ia?.comando; } catch {}
-  comando ||= 'claude -p "$PLEXI_PEDIDO" --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob';
+  comando ||= 'claude -p "$PLEXI_PEDIDO" --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob --disallowedTools Bash,WebFetch,WebSearch';
   const contexto = 'Você está personalizando o Plexi, um app de terminais. Leia o LEIA-ME-IA.md desta pasta e atenda o pedido abaixo editando tema.json, estilo.css, config.json ou layouts.json. O Plexi recarrega sozinho. No fim, diga em português do Brasil, em 1 a 3 frases curtas, o que mudou.';
   ia = spawn(SHELL, ['-lc', comando], {
     cwd: CASA,
@@ -504,23 +541,31 @@ function criarJanela() {
     backgroundColor: '#00000000',
     transparent: true,
     show: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true,
+      webSecurity: true, allowRunningInsecureContent: false, spellcheck: false, navigateOnDragDrop: false, webviewTag: false,
+    },
   });
   janela.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   janela.once('ready-to-show', () => janela.show());
   const guardar = () => {
     if (!janela || janela.isDestroyed() || janela.isFullScreen()) return;
-    fs.writeFileSync(path.join(CASA, 'janela.json'), JSON.stringify(janela.getBounds()));
+    fs.writeFileSync(path.join(CASA, 'janela.json'), JSON.stringify(janela.getBounds()), { mode: 0o600 });
   };
   janela.on('resized', guardar);
   janela.on('moved', guardar);
   janela.on('focus', () => enviar('janela:foco', true));
   janela.on('blur', () => enviar('janela:foco', false));
-  janela.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  janela.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  // A janela nunca sai da página do Plexi (nem por link, nem por arquivo solto em cima).
+  janela.webContents.on('will-navigate', (e, url) => { if (url !== PAGINA) e.preventDefault(); });
+  janela.webContents.on('will-redirect', (e) => e.preventDefault());
+  janela.webContents.on('will-attach-webview', (e) => e.preventDefault());
   janela.on('closed', () => { janela = null; desligarPtys(); });
 
   // Teste: PLEXI_PRINT=/caminho.png tira um print da janela e (com PLEXI_PRINT_SAIR=1) fecha.
-  if (process.env.PLEXI_PRINT) {
+  // Só no modo de desenvolvimento: o app instalado ignora essas variáveis.
+  if (process.env.PLEXI_PRINT && !app.isPackaged) {
     janela.webContents.on('console-message', (e, ...antigos) => { const m = e.message ?? antigos[1]; console.log(`[janela ${e.level ?? antigos[0]}] ${m}`); });
     // PLEXI_JS: código para rodar na janela antes do print (testes).
     if (process.env.PLEXI_JS) janela.webContents.once('did-finish-load', () => setTimeout(() => janela.webContents.executeJavaScript(process.env.PLEXI_JS).catch((e) => console.log('PLEXI_JS:', e.message)), 1500));
@@ -543,6 +588,10 @@ if (!app.requestSingleInstanceLock()) {
   app.setName('Plexi');
   app.on('second-instance', () => { if (janela) { janela.show(); janela.focus(); } });
   app.whenReady().then(() => {
+    // Nenhuma permissão do navegador (câmera, microfone, localização, etc.).
+    const { session } = require('electron');
+    session.defaultSession.setPermissionRequestHandler((_wc, _perm, responder) => responder(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
     prepararCasa();
     extras = extrasMain.instalar({ tmux, janela: () => janela, ler, SHELL });
     extras.registrarAtalho();

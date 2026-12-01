@@ -18,7 +18,7 @@ function conectar() {
   ws.onclose = () => { $('#conexao').textContent = 'reconectando…'; $('#conexao').classList.remove('ok'); setTimeout(conectar, 1500); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.tipo === 'estado') { estado = m; aplicarTema(); avisarMudancas(); desenharLista(); atualizarTitulo(); }
+    if (m.tipo === 'estado') { estado = m; aplicarTema(); avisarMudancas(); desenharLista(); atualizarTitulo(); aplicarSomenteLeitura(); }
     else if (m.tipo === 'dados' && m.id === aberto) term?.write(m.d);
     else if (m.tipo === 'saiu' && m.id === aberto) term?.write('\r\n\x1b[2m[terminal fechado]\x1b[0m\r\n');
   };
@@ -46,6 +46,13 @@ function avisarMudancas() {
     }
     anteriores.set(p.id, agora);
   }
+}
+
+function aplicarSomenteLeitura() {
+  const so = !!estado.somenteLeitura;
+  $('#teclas').hidden = so;
+  $('#enviar').hidden = so;
+  $('#conexao').textContent = ws?.readyState === 1 ? (so ? 'conectado · só olhar' : 'conectado') : $('#conexao').textContent;
 }
 
 function desenharLista() {

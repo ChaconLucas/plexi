@@ -36,6 +36,12 @@ window.publicarCelular = () => {
 };
 setInterval(() => window.publicarCelular(), 3000);
 extras.aoInfo.push(() => window.publicarCelular());
+plexi.aoConectarCelular((c) => {
+  const texto = `Um ${c.aparelho} conectou ao Plexi (${c.ip})`;
+  avisoRapido(texto, { ms: 6000, acao: { rotulo: 'Ver', fazer: () => abrirGaveta('celular') } });
+  plexi.notificar('Plexi no celular', texto);
+});
+plexi.aoAlertaCelular((texto) => { avisoRapido(texto, { erro: true, ms: 8000 }); plexi.notificar('Plexi no celular', texto); celular.ligado && plexi.celularEstado().then((r) => { celular = r; atualizarBotaoCelular(); }); });
 plexi.aoClientesCelular((n) => { celular.clientes = n; if (gavetaAberta === 'celular') gavetaCelular(); atualizarBotaoCelular(); });
 
 function atualizarBotaoCelular() {
@@ -80,10 +86,23 @@ async function gavetaCelular() {
       el('div', 'linha', {},
         el('code', 'url-celular', { texto: celular.urlCurta }),
         el('button', 'botao contorno', { texto: 'Copiar link', onclick: () => { plexi.copiar(celular.url); avisoRapido('Link copiado (com a chave)'); } })),
-      el('h3', '', { texto: 'Segurança' }),
-      el('p', 'dica', { texto: 'Quem tiver o link consegue digitar nos seus terminais. Se ele vazar, gere uma chave nova: todos os celulares desconectam.' }),
-      el('button', 'botao contorno', { texto: 'Gerar chave nova', onclick: async () => { celular = await plexi.celularNovoToken(); avisoRapido('Chave nova. Escaneie o QR de novo.'); gavetaCelular(); } }),
+      el('h3', '', { texto: `Conectados agora (${(celular.aparelhos || []).length})` }),
+      ...((celular.aparelhos || []).length ? celular.aparelhos.map((a) => el('div', 'cartao', {},
+        el('div', 'titulo', {}, a.aparelho, el('span', 'etiqueta', { texto: a.ip })),
+        el('div', 'sub', { texto: `desde ${new Date(a.desde).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` }),
+        el('div', 'acoes', {}, el('button', 'botao contorno perigo', { texto: 'Desconectar', onclick: async () => { await plexi.celularDesconectar(a.id); setTimeout(gavetaCelular, 300); } })),
+      )) : [el('p', 'dica', { texto: 'Nenhum celular conectado.' })]),
     ] : []),
+    el('h3', '', { texto: 'Segurança' }),
+    el('label', 'alternar', { style: { margin: '6px 0' } },
+      el('input', '', { type: 'checkbox', checked: !!celular.somenteLeitura, onchange: async (e) => { celular = await plexi.celularOpcoes({ somenteLeitura: e.target.checked }); window.publicarCelular(); gavetaCelular(); } }),
+      'Só olhar: o celular vê os terminais mas não digita'),
+    el('div', 'controle', {}, el('label', '', { texto: 'Desligar sozinho' }),
+      el('select', '', { onchange: async (e) => { celular = await plexi.celularOpcoes({ desligarSemUsoMin: Number(e.target.value) }); gavetaCelular(); } },
+        ...[[15, 'após 15 min sem uso'], [60, 'após 1 hora sem uso'], [240, 'após 4 horas sem uso'], [0, 'nunca']].map(([v, r]) => el('option', '', { value: v, texto: r, selected: (celular.desligarSemUsoMin ?? 60) === v }))),
+      el('span')),
+    el('p', 'dica', { texto: 'Quem tiver o link consegue ver (e, sem o "só olhar", digitar) nos seus terminais. Você recebe um aviso a cada celular que conecta. Se o link vazar, gere uma chave nova: todos desconectam.' }),
+    el('button', 'botao contorno', { texto: 'Gerar chave nova', onclick: async () => { celular = await plexi.celularNovoToken(); avisoRapido('Chave nova. Escaneie o QR de novo.'); gavetaCelular(); } }),
   );
 }
 extras.gavetas.celular = { titulo: 'Ver no celular', desenhar: gavetaCelular };
