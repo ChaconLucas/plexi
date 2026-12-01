@@ -1,0 +1,123 @@
+{
+  "nome": "Padrão",
+  "cores": {
+    "fundo": "#141517",
+    "superficie": "#1B1C1F",
+    "superficieForte": "#202125",
+    "borda": "rgba(255, 255, 255, 0.08)",
+    "texto": "#E6E6E9",
+    "textoSuave": "#8B8D94",
+    "destaque": "#5B8DEF",
+    "destaque2": "#6E9AF0",
+    "foco": "#5B8DEF",
+    "perigo": "#F87171",
+    "sucesso": "#4ADE80",
+    "alerta": "#FBBF24"
+  },
+  "paineis": [
+    "#5B8DEF",
+    "#4ADE80",
+    "#FBBF24",
+    "#F87171",
+    "#A78BFA",
+    "#22D3EE",
+    "#F472B6",
+    "#9CA3AF"
+  ],
+  "vidro": {
+    "desfoque": 16,
+    "brilho": 0,
+    "opacidade": 1,
+    "opacidadePaineis": 1,
+    "desfoquePaineis": 0,
+    "desfoqueDoMac": false,
+    "material": "under-window"
+  },
+  "forma": {
+    "raio": 8,
+    "espaco": 6,
+    "bordaFoco": 1,
+    "alturaAbas": 38,
+    "alturaCabecalho": 28
+  },
+  "fonte": {
+    "interface": "-apple-system, 'SF Pro Text', system-ui, sans-serif",
+    "tamanhoInterface": 12.5
+  },
+  "terminal": {
+    "fonte": "'SF Mono', Menlo, monospace",
+    "tamanho": 13,
+    "alturaLinha": 1.2,
+    "espacoLetras": 0,
+    "cursor": "bar",
+    "cursorPisca": true,
+    "opacidadeInativo": 0.88,
+    "cores": {
+      "fundo": "#0F1012",
+      "texto": "#D7D8DC",
+      "cursor": "#5B8DEF",
+      "selecao": "rgba(91, 141, 239, 0.30)",
+      "preto": "#2A2C31",
+      "vermelho": "#F07178",
+      "verde": "#8BD49C",
+      "amarelo": "#E6C07B",
+      "azul": "#6CA0F5",
+      "magenta": "#C792EA",
+      "ciano": "#56C8D8",
+      "branco": "#C8CAD0",
+      "pretoClaro": "#5C6370",
+      "vermelhoClaro": "#FF8A93",
+      "verdeClaro": "#A5E3B3",
+      "amareloClaro": "#F0D49C",
+      "azulClaro": "#8DB8FF",
+      "magentaClaro": "#D9A9F5",
+      "cianoClaro": "#7FDBE8",
+      "brancoClaro": "#F2F3F5"
+    }
+  },
+  "animacao": {
+    "duracaoMs": 140
+  },
+  "fundo": {
+    "imagem": "",
+    "imagemOpacidade": 0.4,
+    "imagemDesfoque": 0,
+    "imagemBrilho": 1,
+    "imagemSaturacao": 1,
+    "imagemAjuste": "cover",
+    "imagemMovimento": "parado",
+    "ascii": "nenhum",
+    "asciiOpacidade": 0.35,
+    "asciiVelocidade": 1,
+    "asciiTamanho": 14,
+    "asciiCaracteres": "",
+    "gradiente": false,
+    "gradienteCores": [
+      "#5B21B6",
+      "#F472B6",
+      "#1A0B2E"
+    ],
+    "gradienteOpacidade": 0.45,
+    "gradienteVelocidade": 18
+  },
+  "efeitos": {
+    "scanlines": false,
+    "vinheta": 0,
+    "granulado": 0,
+    "brilhoTexto": 0
+  },
+  "movimento": {
+    "modelo": "suave",
+    "velocidade": 1.2
+  },
+  "ascii": {
+    "entrada": "nenhuma",
+    "estilo": "bloco",
+    "texto": "{nome}",
+    "subtitulo": "{pasta} · {hora}",
+    "duracaoMs": 1300,
+    "abertura": false,
+    "textoAbertura": "PLEXI",
+    "frase": "vários terminais, nenhum cai"
+  }
+}

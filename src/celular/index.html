@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#141517">
+  <title>Plexi</title>
+  <link rel="stylesheet" href="/xterm.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <section id="lista" class="tela">
+    <header class="topo">
+      <h1>Plexi</h1>
+      <span id="conexao" class="conexao">conectando…</span>
+    </header>
+    <div id="resumo" class="resumo"></div>
+    <div id="paineis" class="paineis"></div>
+  </section>
+
+  <section id="terminal" class="tela" hidden>
+    <header class="topo">
+      <button id="voltar" class="botao" aria-label="Voltar">‹</button>
+      <div class="titulo"><span id="t-ponto" class="ponto"></span><strong id="t-nome"></strong><small id="t-detalhe"></small></div>
+      <button id="tamanho" class="botao pequeno" title="Ajustar ao celular ou manter o tamanho do Mac">Mac</button>
+    </header>
+    <div id="xterm" class="xterm-caixa"></div>
+    <div class="teclas" id="teclas"></div>
+    <form id="enviar" class="enviar">
+      <input id="texto" placeholder="Digite e mande (Enter)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <button class="botao primario" type="submit">Mandar</button>
+    </form>
+  </section>
+
+  <script src="/xterm.js"></script>
+  <script src="/fit.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

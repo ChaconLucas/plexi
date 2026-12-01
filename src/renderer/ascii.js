@@ -183,6 +183,9 @@ window.ASCII = (() => {
       this.mouse = { x: -1e4, y: -1e4 };
       window.addEventListener('mousemove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
       window.addEventListener('resize', () => this.medir());
+      // Sem foco, o fundo anda bem devagar (gasta quase nada).
+      window.addEventListener('blur', () => { this.semFoco = true; });
+      window.addEventListener('focus', () => { this.semFoco = false; });
       document.addEventListener('visibilitychange', () => this.loop());
       this.medir();
     }
@@ -222,7 +225,7 @@ window.ASCII = (() => {
       const intervalo = this.modo === 'vida' ? 120 : this.modo === 'ondas' || this.modo === 'fogo' ? 50 : 33;
       let ultimo = 0;
       const tick = (agora) => {
-        if (agora - ultimo >= intervalo) { ultimo = agora; this.desenhar(); }
+        if (agora - ultimo >= (this.semFoco ? 250 : intervalo)) { ultimo = agora; this.desenhar(); }
         if (!parado) this.quadro = requestAnimationFrame(tick);
       };
       this.quadro = requestAnimationFrame(tick);

@@ -9,7 +9,7 @@ function el(tag, classe, props = {}, ...filhos) {
     if (k === 'texto') e.textContent = v;
     else if (k === 'html') e.innerHTML = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'style') Object.assign(e.style, v);
+    else if (k === 'style') for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) e.style.setProperty(sk, sv); else e.style[sk] = sv; }
     else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
   }
   for (const f of filhos.flat()) if (f != null) e.append(f);
@@ -33,6 +33,12 @@ let estado = { abas: [], abaAtiva: null, paineis: {} };
 const vivos = new Map(); // id -> painel vivo
 const conteudos = new Map(); // id da aba -> div
 let infoTmux = {};
+// Pontos de encaixe para as funções que moram em outros arquivos (agentes, git, busca, IDE, celular…).
+const extras = {
+  acoes: {}, rotulos: {}, gavetas: {}, interceptar: [], itensPaleta: [],
+  aoPainel: [], aoTema: [], aoConfig: [], aoCabecalho: [], aoDados: [], aoEscrever: [], aoAviso: [], aoMarcar: [], aoInfo: [], aoIniciar: [], aoRender: [],
+};
+const chamar = (lista, ...args) => { for (const f of lista) { try { f(...args); } catch (e) { console.error(e); } } };
 let janelaFocada = document.hasFocus();
 
 // =====================================================================
@@ -53,10 +59,18 @@ function opaca(cor) {
   return String(cor).length === 9 ? String(cor).slice(0, 7) : cor;
 }
 
+// Fundo do terminal sem transparência nenhuma? Então dá para usar a placa de vídeo sem rastros.
+function fundoOpaco(t) {
+  const fundo = String(t.terminal?.cores?.fundo || '');
+  const m = fundo.match(/rgba\([^)]*,\s*([\d.]+)\s*\)/);
+  const alfa = m ? Number(m[1]) : fundo.length === 9 ? parseInt(fundo.slice(7), 16) / 255 : 1;
+  return alfa >= 1 && (t.vidro?.opacidadePaineis ?? 1) >= 1;
+}
+
 function temaXterm(t) {
   const c = t.terminal?.cores || {};
   return {
-    background: 'rgba(0, 0, 0, 0)', // o fundo vem do painel (deixa o vidro aparecer)
+    background: fundoOpaco(t) ? c.fundo : 'rgba(0, 0, 0, 0)', // transparente: o fundo vem do painel (deixa o vidro aparecer)
     foreground: c.texto, cursor: c.cursor, cursorAccent: opaca(c.fundo || '#000'), selectionBackground: c.selecao,
     black: c.preto, red: c.vermelho, green: c.verde, yellow: c.amarelo, blue: c.azul, magenta: c.magenta, cyan: c.ciano, white: c.branco,
     brightBlack: c.pretoClaro, brightRed: c.vermelhoClaro, brightGreen: c.verdeClaro, brightYellow: c.amareloClaro,
@@ -82,10 +96,12 @@ function aplicarTema(tema) {
   plexi.vibrancia((vidro.desfoqueDoMac ?? vidro.vibrancia) === true, vidro.material);
   aplicarFundo(tema);
   document.body.dataset.movimento = tema.movimento?.modelo || 'suave';
+  chamar(extras.aoTema, tema);
   const op = opcoesTerminal();
   for (const v of vivos.values()) {
     for (const [k, val] of Object.entries(op)) v.term.options[k] = val;
     try { v.term.clearTextureAtlas?.(); } catch {}
+    if (v.aberto) ajustarRenderizador(v);
     ajustar(v);
   }
 }
@@ -182,23 +198,24 @@ function criarVivo(id, rodarComando = false) {
     btnMax,
     el('button', 'botao perigo', { title: 'Fechar (Cmd+W)', html: ICONES.fechar, onclick: () => fecharPainel(id) }),
   );
-  const cabecalho = el('div', 'cabecalho', { draggable: 'true' }, cor, nome, seloIA, detalhe, selo, acoes);
+  const extrasEl = el('span', 'extras');
+  const cabecalho = el('div', 'cabecalho', { draggable: 'true' }, cor, nome, seloIA, extrasEl, detalhe, selo, acoes);
   const raiz = el('section', 'painel', { 'data-id': id }, cabecalho, corpo);
 
   const term = new Terminal({
-    ...opcoesTerminal(), allowTransparency: true, allowProposedApi: true, scrollback: 2000,
+    ...opcoesTerminal(), allowTransparency: true, allowProposedApi: true, scrollback: 1000,
     macOptionClickForcesSelection: true, drawBoldTextInBrightColors: false, minimumContrastRatio: 1,
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => { if (ev.metaKey || !ev.button) plexi.abrirLink(uri); }));
 
-  const v = { id, el: raiz, corpo, cabecalho, nomeEl: nome, detalheEl: detalhe, selo, seloIA, btnMax, term, fit,
+  const v = { id, el: raiz, corpo, cabecalho, nomeEl: nome, detalheEl: detalhe, selo, seloIA, btnMax, term, fit, extrasEl, acoesEl: acoes,
     aberto: false, cols: 0, rows: 0, aviso: null, inicio: 0, ultimo: 0, rodarComando, titulo: '' };
   vivos.set(id, v);
   pintar(v);
 
-  term.onData((d) => plexi.escrever(id, d));
+  term.onData((d) => { plexi.escrever(id, d); chamar(extras.aoEscrever, id, d); });
   term.onBinary((d) => plexi.escrever(id, d));
   term.onBell(() => marcarAviso(v, 'sino', 'Pediu atenção'));
   term.onTitleChange((t) => { v.titulo = t; atualizarCabecalho(v); });
@@ -243,6 +260,7 @@ function criarVivo(id, rodarComando = false) {
     if (abaDoPainel(outro) === aba) aba.arvore = trocar(aba.arvore, id, outro);
     render(); salvar();
   });
+  chamar(extras.aoPainel, v);
   return v;
 }
 
@@ -270,6 +288,7 @@ function atualizarCabecalho(v) {
   v.selo.hidden = !v.aviso;
   v.selo.textContent = v.aviso?.rotulo || '';
   v.el.classList.toggle('com-aviso', !!v.aviso);
+  chamar(extras.aoCabecalho, v, info);
 }
 
 let ajustesPendentes = new Set();
@@ -294,16 +313,28 @@ function abrirTerminal(v) {
   v.term.open(v.corpo);
   v.aberto = true;
   animarEntrada(v.el);
-  if (cfg.config.terminal?.placaDeVideo === true) { // WebGL: mais rápido, mas deixa rastros com fundo transparente
-    try {
-      const gl = new WebglAddon.WebglAddon();
-      gl.onContextLoss(() => gl.dispose());
-      v.term.loadAddon(gl);
-    } catch {}
-  }
+  ajustarRenderizador(v);
   v.term.textarea?.addEventListener('focus', () => focar(v.id, false));
   try { v.fit.fit(); } catch {}
   conectar(v);
+}
+
+// Placa de vídeo (WebGL): bem mais leve com muita saída, mas deixa rastros se o fundo for transparente.
+// "auto" liga só quando o fundo do terminal é opaco.
+function ajustarRenderizador(v) {
+  const modo = cfg.config.terminal?.placaDeVideo ?? 'auto';
+  const quer = modo === true || (modo === 'auto' && fundoOpaco(cfg.tema));
+  if (quer && !v.gl) {
+    try {
+      const gl = new WebglAddon.WebglAddon();
+      gl.onContextLoss(() => { gl.dispose(); v.gl = null; });
+      v.term.loadAddon(gl);
+      v.gl = gl;
+    } catch { v.gl = null; }
+  } else if (!quer && v.gl) {
+    try { v.gl.dispose(); } catch {}
+    v.gl = null;
+  }
 }
 
 async function conectar(v) {
@@ -343,7 +374,8 @@ plexi.aoReceber((id, dados) => {
   const v = vivos.get(id);
   if (!v) return;
   v.term.write(dados);
-  if (v.ia) {
+  chamar(extras.aoDados, v, dados);
+  if (v.ia && !v.viaHook) {
     const agora = Date.now();
     if (!v.inicio || agora - v.ultimo > (cfg.config.avisos?.silencioMs || 3500)) v.inicio = agora;
     v.ultimo = agora;
@@ -374,6 +406,7 @@ function marcarAviso(v, tipo, mensagem) {
   if (painelVisivelEFocado(v)) return;
   const rotulos = { terminou: 'Terminou', sino: 'Atenção', pede: 'Pede você' };
   v.aviso = { tipo, rotulo: rotulos[tipo] || 'Aviso', mensagem };
+  chamar(extras.aoMarcar, v, tipo, mensagem);
   atualizarCabecalho(v);
   renderAbas();
   contarAvisos();
@@ -404,15 +437,19 @@ setInterval(() => {
     if (!v.inicio || agora - v.ultimo < silencio) continue;
     const trabalhou = v.ultimo - v.inicio;
     v.inicio = 0;
-    if (v.ia && trabalhou >= minimo) marcarAviso(v, 'terminou');
+    if (v.ia && !v.viaHook && trabalhou >= minimo) marcarAviso(v, 'terminou');
   }
 }, 1000);
 
 plexi.aoAviso((a) => {
   const v = vivos.get(a?.painel);
   if (!v) return;
+  v.viaHook = true; // o Claude avisa sozinho: não precisa adivinhar pelo silêncio
+  v.inicio = 0;
+  chamar(extras.aoAviso, v, a);
   const msg = a.dados?.message || '';
-  marcarAviso(v, a.tipo === 'pronto' ? 'terminou' : 'pede', msg);
+  if (a.tipo === 'pronto') marcarAviso(v, 'terminou', msg);
+  else if (a.tipo === 'pede') marcarAviso(v, 'pede', msg);
 });
 
 plexi.aoFocoJanela((f) => {
@@ -441,6 +478,7 @@ function render() {
     }
   }
   for (const v of vivos.values()) { abrirTerminal(v); ajustar(v); }
+  chamar(extras.aoRender);
   const a = abaAtiva();
   const v = vivos.get(a?.focado);
   if (v?.aberto && !document.querySelector('.gaveta:not([hidden]) :focus, .paleta-fundo:not([hidden]), input:focus')) v.term.focus();
@@ -593,12 +631,12 @@ function focar(id, focarTerminal = true) {
   salvar();
 }
 
-function dividir(dir) {
+function dividir(dir, extra = {}) {
   const aba = abaAtiva();
   const f = aba.focado || idsDe(aba.arvore)[0];
   const herdar = cfg.config.novoPainel?.herdarPasta !== false;
   const pasta = (herdar && (infoTmux[f]?.pasta || estado.paineis[f]?.pasta)) || cfg.config.novoPainel?.pasta || '~';
-  const n = criarPainel({ pasta });
+  const n = criarPainel({ pasta, ...extra });
   aba.arvore = substituir(aba.arvore, f, { tipo: 'divisao', dir, proporcao: 0.5, filhos: [{ tipo: 'painel', id: f }, { tipo: 'painel', id: n }] });
   aba.maximizado = null;
   aba.focado = n;
@@ -747,8 +785,9 @@ function abrirGaveta(nome) {
   animarEntrada($('#gaveta'));
   document.querySelectorAll('[data-gaveta]').forEach((b) => b.classList.toggle('ativo', b.dataset.gaveta === nome));
   const titulos = { servidores: 'Servidores ligados', layouts: 'Layouts', personalizar: 'Personalizar' };
-  $('#gaveta-titulo').textContent = titulos[nome];
-  ({ servidores: gavetaServidores, layouts: gavetaLayouts, personalizar: gavetaPersonalizar })[nome]();
+  $('#gaveta-titulo').textContent = titulos[nome] || extras.gavetas[nome]?.titulo || '';
+  ($('#gaveta').dataset.nome = nome);
+  (extras.gavetas[nome]?.desenhar || { servidores: gavetaServidores, layouts: gavetaLayouts, personalizar: gavetaPersonalizar }[nome])();
 }
 
 function fecharGaveta() {
@@ -968,9 +1007,10 @@ async function abrirPaleta() {
   const lista = $('#paleta-lista');
   const tecla = (a) => (cfg.config.atalhos?.[a] || '').replace('Cmd', '⌘').replace('Shift', '⇧').replace('Alt', '⌥').replace(/\+/g, '');
   const itens = [
-    ...Object.entries(ROTULOS).map(([a, r]) => ({ grupo: 'Ação', texto: r, tecla: tecla(a), fazer: () => executar(a) })),
+    ...Object.entries({ ...ROTULOS, ...extras.rotulos }).map(([a, r]) => ({ grupo: 'Ação', texto: r, tecla: tecla(a), fazer: () => executar(a) })),
     ...estado.abas.flatMap((aba) => idsDe(aba.arvore).map((id) => ({ grupo: 'Painel', texto: `${nomeDoPainel(id)}  ·  ${aba.nome || nomeDoPainel(aba.focado)}`, fazer: () => focar(id) }))),
     ...cfg.layouts.map((l) => ({ grupo: 'Layout', texto: `Abrir ${l.nome}`, fazer: () => abrirLayout(l) })),
+    ...extras.itensPaleta.flatMap((f) => { try { return f(); } catch { return []; } }),
     ...cfg.temas.map((t) => ({ grupo: 'Tema', texto: t.nome, fazer: () => plexi.aplicarTema(t.arquivo) })),
     { grupo: 'Arquivo', texto: 'Abrir a pasta de configuração', fazer: () => plexi.abrirArquivo('') },
   ];
@@ -1028,6 +1068,8 @@ function avisoRapido(texto, { erro = false, ms = 3200, acao } = {}) {
 // Ações (menu, atalhos, botões)
 // =====================================================================
 function executar(acao) {
+  for (const f of extras.interceptar) if (f(acao)) return;
+  if (extras.acoes[acao]) return extras.acoes[acao]();
   const aba = abaAtiva();
   const mapa = {
     dividirAoLado: () => dividir('h'), dividirAbaixo: () => dividir('v'),
@@ -1061,6 +1103,7 @@ $('#nova-aba').addEventListener('click', () => novaAba());
 $('#abrir-paleta').addEventListener('click', () => abrirPaleta());
 $('#fechar-gaveta').addEventListener('click', fecharGaveta);
 document.querySelectorAll('[data-gaveta]').forEach((b) => b.addEventListener('click', () => abrirGaveta(b.dataset.gaveta)));
+document.querySelectorAll('[data-acao]').forEach((b) => b.addEventListener('click', () => executar(b.dataset.acao)));
 $('.barra-abas').addEventListener('dblclick', (e) => { if (e.target.classList.contains('barra-abas') || e.target.classList.contains('espaco')) novaAba(); });
 
 // =====================================================================
@@ -1081,6 +1124,7 @@ plexi.aoMudarConfig((qual, conteudo, erro) => {
     cfg.layouts = Array.isArray(conteudo) ? conteudo : [];
     if (gavetaAberta === 'layouts' && !$('#gaveta-corpo input')) gavetaLayouts();
   } else if (qual === 'estilo') aplicarEstilo(conteudo);
+  chamar(extras.aoConfig, qual, conteudo);
 });
 plexi.aoMudarTemas((temas) => { cfg.temas = temas; if (gavetaAberta === 'personalizar') gavetaPersonalizar(); });
 
@@ -1088,6 +1132,7 @@ plexi.aoMudarTemas((temas) => { cfg.temas = temas; if (gavetaAberta === 'persona
 // Início
 // =====================================================================
 async function atualizarInfo() {
+  if (document.hidden) return; // janela escondida: não gasta nada
   infoTmux = await plexi.info();
   let mudou = false;
   for (const v of vivos.values()) {
@@ -1098,12 +1143,13 @@ async function atualizarInfo() {
   }
   renderAbas();
   if (mudou) salvar();
+  chamar(extras.aoInfo);
 }
 
 async function iniciar() {
   const r = await plexi.ler();
   for (const [qual, erro] of Object.entries(r.erros || {})) avisoRapido(`${qual} com erro: ${erro}`, { erro: true, ms: 8000 });
-  cfg = { tema: r.tema || {}, config: r.config || {}, layouts: Array.isArray(r.layouts) ? r.layouts : [], estilo: r.estilo || '', temas: r.temas || [] };
+  cfg = { tema: r.tema || {}, config: r.config || {}, layouts: Array.isArray(r.layouts) ? r.layouts : [], estilo: r.estilo || '', temas: r.temas || [], favoritos: Array.isArray(r.favoritos) ? r.favoritos : [] };
   aplicarEstilo(cfg.estilo);
   aplicarTema(cfg.tema);
 
@@ -1127,9 +1173,10 @@ async function iniciar() {
   await atualizarInfo();
   setInterval(atualizarInfo, 2000);
   contarServidores();
-  setInterval(() => { if (gavetaAberta !== 'servidores') contarServidores(); }, 15000);
+  setInterval(() => { if (gavetaAberta !== 'servidores' && !document.hidden) contarServidores(); }, 15000);
 
   const soltas = (await plexi.sessoes()).filter((s) => !estado.paineis[s.id]);
+  chamar(extras.aoIniciar);
   if (soltas.length) avisoRapido(`${soltas.length} terminal(is) solto(s) ainda rodando no tmux.`, { ms: 8000, acao: { rotulo: 'Ver', fazer: abrirPaleta } });
 }
 

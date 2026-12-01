@@ -15,6 +15,7 @@ Escreva em português do Brasil. Se o pedido for vago, prefira o estilo do tema 
 | `estilo.css` | CSS livre por cima de tudo, para o que os tokens não cobrem. |
 | `config.json` | Atalhos, avisos, comportamento do terminal, filtro dos servidores, comando da IA. |
 | `layouts.json` | Layouts salvos (árvore de divisões com nome, cor, pasta e comando de cada painel). |
+| `favoritos.json` | Comandos favoritos: lista de `{ nome, comando, onde }` (`onde`: `atual` ou `novo`). |
 | `temas/*.json` | Modelos prontos (visual inteiro). Quem tiver o mesmo formato do `tema.json` aparece no Estúdio. |
 | `fundos/` | Imagens de fundo escolhidas no Estúdio. |
 | `tmux.conf` | Configuração do tmux do Plexi (só vale para sessões novas). |
@@ -73,15 +74,21 @@ Você pode **criar tokens novos** no `tema.json` e usá-los no `estilo.css`.
 - `atalhos`: ação → tecla no formato do Electron (`Cmd+Shift+D`, `Cmd+Alt+Left`, `F2`…).
 - `terminal.opcaoComoMeta`: Option vira Meta (Alt) no terminal.
 - `terminal.shiftEnter`: o que o Shift+Enter manda (o padrão `\u001b\r` faz quebra de linha no Claude Code).
-- `terminal.placaDeVideo`: desenha o terminal com WebGL (mais rápido em saídas enormes, mas pode deixar rastros com fundo transparente). Padrão: false.
+- `terminal.placaDeVideo`: `"auto"` (padrão: liga a placa de vídeo quando o fundo do terminal é opaco), `true` ou `false`.
 - `avisos.programas`: regex dos programas que ganham aviso quando param (Claude aparece como versão, ex.: `2.1.334`).
 - `avisos.silencioMs` / `avisos.trabalhoMinimoMs`: quanto tempo parado / trabalhando para avisar.
 - `servidores.ignorar`: começo do nome dos programas que não aparecem na lista de servidores.
 - `ia.comando`: comando que roda o pedido de personalização (`$PLEXI_PEDIDO` traz o pedido).
   Pode trocar por outra IA, ex.: `codex exec --full-auto "$PLEXI_PEDIDO"`.
 
+- `sons`: `ligado`, `estilo` (`sino`, `gota`, `moeda`, `acorde`, `oitoBits`, `suave`, `clique`), `volume` (0–1), `terminou`, `pede`.
+- `janela`: `atalhoGlobal` (ex.: `Ctrl+Alt+Space`, vazio desliga), `estiloQuake` (desce do topo), `alturaQuake` (0–1).
+- `celular`: `rede` (`tailscale` ou `local`), `porta`. O `token` é a chave secreta do celular: **nunca mostre nem mude**.
+- `editor`: `largura` (0.25–0.85 da janela), `fonteTamanho`, `abrirNoVSCode` (⌘-clique abre no VS Code).
+
 ## Regras
 
 - Mantenha os JSON válidos (sem comentários e sem vírgula sobrando). Se quebrar, o Plexi avisa e mantém o anterior.
 - Mude só o que foi pedido e diga em 1–3 frases o que mudou.
-- Não mexa em `estado.json`.
+- Não mexa em `estado.json` nem em `celular.token`.
+- O visual padrão é neutro e profissional; só deixe chamativo se o pedido disser.

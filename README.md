@@ -1,46 +1,60 @@
 # Plexi
 
-**Vários terminais juntos num app de vidro, que não morrem quando a janela fecha.**
+**Vários terminais juntos, que não morrem quando a janela fecha. Feito para quem roda vários agentes de IA e servidores ao mesmo tempo.**
 
-O Plexi junta vários terminais lado a lado, em abas, com o [tmux](https://github.com/tmux/tmux) por trás:
-cada painel é uma sessão do tmux, então se o app fechar, travar ou for reiniciado, tudo continua
-rodando e volta exatamente onde estava. Por cima disso vem um visual 100% personalizável, com
-temas, fundo animado em ASCII, imagem, movimento e uma IA que muda o visual pelo que você pedir.
-
-Feito para quem roda vários agentes de IA (Claude Code, Codex…) e servidores ao mesmo tempo.
+O Plexi junta terminais lado a lado, em abas, com o [tmux](https://github.com/tmux/tmux) por trás: cada
+painel é uma sessão do tmux, então se o app fechar, travar ou for reiniciado, tudo continua rodando e
+volta exatamente onde estava. Em cima disso vêm um painel dos agentes (Claude Code e afins), uma IDE
+leve que junta os erros de todos os terminais, acesso pelo celular e um visual neutro que dá para
+personalizar inteiro, se você quiser.
 
 ![Plexi com três terminais](docs/plexi.png)
 
 ## O que tem
 
-- **Terminais que não morrem**: cada painel é uma sessão do tmux num servidor só do Plexi. Fechou o app? Abre de novo e está tudo lá.
-- **Divisões e abas**: divide ao lado e embaixo, arrasta a divisória, troca painéis de lugar arrastando o cabeçalho, joga um painel para outra aba, maximiza.
-- **Nome e cor** em cada painel e em cada aba.
-- **Layouts salvos**: uma aba inteira (pastas e comandos de início de cada painel) abre com um clique.
-- **Servidores ligados**: lista o que está escutando em cada porta, mostra de qual painel nasceu, abre no navegador e desliga (levando junto o `npm exec`/`pnpm exec`).
-- **Avisos do Claude Code**: o painel acende quando o Claude termina ou pede atenção, com notificação do macOS e contador no Dock.
-- **Paleta de comandos** (⌘K): todas as ações, painéis, layouts, temas e sessões soltas do tmux.
-- **Estúdio de personalização** (⌘,):
-  - 8 modelos prontos (Roxo e rosa, Synthwave, Matrix, CRT Retrô, Aurora, Brasa, Grafite, Papel) e um botão que sorteia um visual;
-  - vidro: transparência da janela e dos painéis, desfoque nativo do macOS;
-  - fundo: imagem sua (com desfoque, brilho e movimento), gradiente animado e 9 animações em ASCII (estrelas, matrix, ondas, chuva, neve, pontos que seguem o mouse, fogo, jogo da vida, constelação);
-  - efeitos: scanlines, vinheta, granulado, brilho no texto;
-  - 8 estilos de movimento (suave, mola, deslizar, zoom, elástico, retrô, glitch ou nenhum);
-  - letreiro ASCII com 8 estilos e animação de entrada em cada terminal novo (decodificar, digitando, matrix, boot, brilho, explosão), mais uma tela de abertura;
-  - fonte, cursor e as 16 cores do terminal.
-- **Personalizar com IA**: descreve o que quer ("fundo de estrelas, rosa neon e cantos retos") e o Claude Code edita os arquivos do Plexi. Dá para trocar por outra IA na configuração.
+**Terminais**
+- **Não morrem**: cada painel é uma sessão do tmux num servidor só do Plexi. Fechou o app? Abre de novo e está tudo lá.
+- **Divisões e abas**: divide ao lado e embaixo, arrasta a divisória, troca painéis de lugar arrastando o cabeçalho, maximiza.
+- **Nome, cor e git** em cada painel: branch, mudanças, commits à frente/atrás.
+- **Layouts salvos**: uma aba inteira (pastas e comandos de cada painel) abre com um clique.
+- **Comandos favoritos** a um clique, no painel atual ou num novo.
+- **Mandar para vários**: o que você digita vai para todos os painéis da aba (⌥⌘I).
+- **Buscar em todos os terminais** (⇧⌘F), até 5.000 linhas de cada, e pular direto para o resultado.
+- **Arrastar arquivo** para o terminal cola o caminho.
+
+**Agentes**
+- **Painel de agentes** (⇧⌘A): quem está trabalhando, quem pede você, quem terminou, há quanto tempo, a pasta, o branch e o último pedido. Responda dali mesmo.
+- **Avisos exatos** pelos hooks do Claude Code, com notificação do macOS, contador no Dock e som (opcional).
+
+**IDE leve** (⌘E)
+- Árvore de arquivos e editor (o mesmo motor do VS Code), carregado só quando você abre.
+- **Problemas**: os erros de tsc, eslint, Next, Node e afins que aparecem em qualquer terminal viram uma lista; clicou, abre na linha certa, com sublinhado no editor.
+- **⌘-clique em `arquivo:linha`** no terminal abre no editor (ou no VS Code, se preferir).
+
+**Celular**
+- Ligue o servidor, aponte a câmera para o QR code e acompanhe os terminais e os agentes pelo navegador: veja a saída, digite e responda o Claude de qualquer lugar.
+- Escuta só no IP do Tailscale (ou da rede de casa) e exige uma chave secreta.
+
+**Do seu jeito (opcional)**
+- O padrão é neutro e sóbrio. No Estúdio (⌘,) dá para trocar tudo: 9 modelos prontos, vidro, imagem de fundo (e um tema montado com as cores dela), animações em ASCII, efeitos, 8 estilos de movimento, letreiro e animação de entrada, sons, fonte e cores do terminal.
+- Ou peça para a IA: "deixa mais escuro com detalhes em verde" e o Claude Code edita os arquivos do Plexi.
+
+**Leve**
+- Placa de vídeo nos terminais quando o fundo é opaco; abas escondidas não desenham; nada consulta nada com a janela escondida; o editor só carrega quando é aberto.
 
 ![Estúdio de personalização](docs/estudio.png)
 
 ## Instalar
 
-Precisa de macOS, [Node.js](https://nodejs.org) 20+ e tmux.
+Precisa de macOS (Apple Silicon), [Node.js](https://nodejs.org) 20+ e tmux.
 
 ```sh
 brew install tmux
 git clone https://github.com/ChaconLucas/plexi.git
 cd plexi
 npm install
+npm run app     # gera o Plexi.app e instala em /Applications
+# ou, para rodar sem instalar:
 npm start
 ```
 
@@ -51,49 +65,45 @@ npm start
 | Dividir ao lado / abaixo | ⌘D / ⇧⌘D |
 | Fechar painel | ⌘W |
 | Nova aba / ir para a aba N | ⌘T / ⌘1…9 |
-| Maximizar painel | ⇧⌘↩ |
+| Maximizar painel / modo foco | ⇧⌘↩ / ⌥⌘↩ |
 | Mudar de painel | ⌥⌘ + setas |
-| Renomear painel | ⌘R |
+| Agentes / Buscar / Editor | ⇧⌘A / ⇧⌘F / ⌘E |
+| Favoritos / Mandar para vários | ⇧⌘C / ⌥⌘I |
 | Paleta de comandos | ⌘K |
-| Servidores ligados / Layouts | ⇧⌘S / ⇧⌘L |
 | Estúdio | ⌘, |
-| Fonte maior / menor | ⌘= / ⌘- |
+| Chamar o Plexi de qualquer app | ⌃⌥Espaço |
 
 Todos os atalhos mudam no `config.json`.
 
-## Personalizar à mão (ou com qualquer IA)
+## Avisos exatos do Claude Code
 
-Tudo mora em `~/.config/plexi/` e o Plexi recarrega sozinho quando um arquivo muda:
-
-| Arquivo | Para quê |
-|---|---|
-| `tema.json` | Tokens de design: cores, vidro, forma, fundo, efeitos, movimento, ASCII, terminal |
-| `estilo.css` | CSS livre por cima de tudo (cada token vira uma variável CSS: `cores.destaque` → `--cores-destaque`) |
-| `config.json` | Atalhos, avisos, terminal, servidores, comando da IA |
-| `layouts.json` | Layouts salvos |
-| `temas/*.json` | Modelos prontos; salve os seus pelo Estúdio |
-| `LEIA-ME-IA.md` | Guia completo dos tokens, feito para uma IA ler e editar |
-
-## Avisos exatos do Claude Code (opcional)
-
-Por padrão o Plexi percebe que o Claude terminou quando o terminal fica em silêncio. Para avisos
-exatos, ligue o `bin/plexi-avisar` nos hooks do Claude Code (`~/.claude/settings.json`). Fora do
-Plexi ele não faz nada.
+Ligue o `bin/plexi-avisar` nos hooks do Claude Code (`~/.claude/settings.json`). Fora do Plexi ele não faz nada.
 
 ```json
 {
   "hooks": {
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar pronto" }] }],
-    "Notification": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar pede" }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar inicio" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar trabalhando" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar pede" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/caminho/para/plexi/bin/plexi-avisar pronto" }] }]
   }
 }
 ```
 
+Sem os hooks, o Plexi adivinha pelo movimento do terminal.
+
+## Personalizar à mão (ou com qualquer IA)
+
+Tudo mora em `~/.config/plexi/` e o Plexi recarrega sozinho quando um arquivo muda: `tema.json` (tokens de
+design), `estilo.css` (CSS livre), `config.json` (atalhos, avisos, sons, janela, celular, editor),
+`layouts.json`, `favoritos.json` e `temas/`. O `LEIA-ME-IA.md` dessa pasta explica cada token, feito
+para uma IA ler e editar.
+
 ## Como funciona
 
-- **Electron** com [xterm.js](https://xtermjs.org) para desenhar os terminais e [node-pty](https://github.com/microsoft/node-pty) para conectá-los.
-- Cada painel roda `tmux attach` numa sessão própria (`tmux -L plexi`); a janela só assiste as sessões.
-- Sem servidor, sem conta, sem telemetria. Tudo local.
+- **Electron** com [xterm.js](https://xtermjs.org) e [node-pty](https://github.com/microsoft/node-pty); cada painel roda `tmux attach` numa sessão própria (`tmux -L plexi`).
+- Editor: [Monaco](https://microsoft.github.io/monaco-editor/). Celular: HTTP + WebSocket ([ws](https://github.com/websockets/ws)) com chave secreta.
+- Sem conta, sem telemetria. Tudo local.
 
 ## Licença
 

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const ouvir = (canal) => (fn) => {
   const h = (_e, ...args) => fn(...args);
@@ -47,4 +47,25 @@ contextBridge.exposeInMainWorld('plexi', {
   aoAcao: ouvir('acao'),
   aoAviso: ouvir('aviso'),
   aoFocoJanela: ouvir('janela:foco'),
+  // git, busca, IDE
+  git: (pastas) => ipcRenderer.invoke('git:info', pastas),
+  gitRaiz: (pasta) => ipcRenderer.invoke('git:raiz', pasta),
+  capturar: (ids) => ipcRenderer.invoke('tmux:capturar', ids),
+  procurar: (id, termo) => ipcRenderer.invoke('tmux:procurar', id, termo),
+  listarPasta: (pasta) => ipcRenderer.invoke('arquivo:listar', pasta),
+  lerArquivo: (caminho) => ipcRenderer.invoke('arquivo:ler', caminho),
+  gravarArquivo: (caminho, texto) => ipcRenderer.invoke('arquivo:gravar', caminho, texto),
+  existeArquivo: (caminho) => ipcRenderer.invoke('arquivo:existe', caminho),
+  abrirNoVSCode: (caminho, linha) => ipcRenderer.send('sistema:abrirNoVSCode', caminho, linha),
+  caminhoDoArquivo: (arquivo) => { try { return webUtils.getPathForFile(arquivo); } catch { return ''; } },
+  // sistema
+  abrirComOMac: (ligar) => ipcRenderer.invoke('sistema:abrirComOMac', ligar),
+  // celular
+  celularLigar: () => ipcRenderer.invoke('celular:ligar'),
+  celularDesligar: () => ipcRenderer.invoke('celular:desligar'),
+  celularEstado: () => ipcRenderer.invoke('celular:estado'),
+  celularRede: (rede) => ipcRenderer.invoke('celular:rede', rede),
+  celularNovoToken: () => ipcRenderer.invoke('celular:novoToken'),
+  celularPublicar: (snap) => ipcRenderer.send('celular:estado', snap),
+  aoClientesCelular: ouvir('celular:clientes'),
 });

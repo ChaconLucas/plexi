@@ -21,12 +21,20 @@
     "limparTerminal": "Cmd+Shift+K",
     "fonteMaior": "Cmd+=",
     "fonteMenor": "Cmd+-",
-    "fonteNormal": "Cmd+0"
+    "fonteNormal": "Cmd+0",
+    "agentes": "Cmd+Shift+A",
+    "buscar": "Cmd+Shift+F",
+    "editor": "Cmd+E",
+    "problemas": "Cmd+Shift+M",
+    "favoritos": "Cmd+Shift+C",
+    "transmitir": "Cmd+Alt+I",
+    "modoFoco": "Cmd+Alt+Enter",
+    "celular": ""
   },
   "terminal": {
     "opcaoComoMeta": false,
     "shiftEnter": "\u001b\r",
-    "placaDeVideo": false,
+    "placaDeVideo": "auto",
     "rolagemLinhas": 3
   },
   "avisos": {
@@ -37,7 +45,26 @@
     "contadorNoDock": true
   },
   "servidores": {
-    "ignorar": ["limactl", "ControlCe", "rapportd", "Spotify", "figma_age", "Raycast", "Adobe", "Dropbox", "com.docke", "sharingd", "Microsoft", "Code\\x20H", "Electron", "Cursor", "logioptio", "OneDrive", "WhatsApp", "Telegram"],
+    "ignorar": [
+      "limactl",
+      "ControlCe",
+      "rapportd",
+      "Spotify",
+      "figma_age",
+      "Raycast",
+      "Adobe",
+      "Dropbox",
+      "com.docke",
+      "sharingd",
+      "Microsoft",
+      "Code\\x20H",
+      "Electron",
+      "Cursor",
+      "logioptio",
+      "OneDrive",
+      "WhatsApp",
+      "Telegram"
+    ],
     "atualizarMs": 3000
   },
   "ia": {
@@ -46,5 +73,26 @@
   "novoPainel": {
     "pasta": "~",
     "herdarPasta": true
+  },
+  "sons": {
+    "ligado": false,
+    "estilo": "sino",
+    "volume": 0.5,
+    "terminou": true,
+    "pede": true
+  },
+  "janela": {
+    "atalhoGlobal": "Ctrl+Alt+Space",
+    "estiloQuake": false,
+    "alturaQuake": 0.55
+  },
+  "celular": {
+    "rede": "tailscale",
+    "porta": 4780
+  },
+  "editor": {
+    "largura": 0.55,
+    "fonteTamanho": 13,
+    "abrirNoVSCode": false
   }
 }

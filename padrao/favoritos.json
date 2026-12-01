@@ -1,0 +1,6 @@
+[
+  { "nome": "Claude", "comando": "claude", "onde": "novo" },
+  { "nome": "Retomar o último Claude", "comando": "claude -c", "onde": "atual" },
+  { "nome": "Git: o que mudou", "comando": "git status -sb && git log --oneline -5", "onde": "atual" },
+  { "nome": "Liberar a porta 3000", "comando": "kill $(lsof -ti tcp:3000)", "onde": "atual" }
+]

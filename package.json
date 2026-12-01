@@ -4,23 +4,29 @@
   "description": "Plexi: vários terminais juntos num app de vidro. Sessões que não morrem (tmux), layouts, servidores ligados, avisos do Claude Code e visual 100% personalizável, com ASCII e animações.",
   "main": "src/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "icone": "electron scripts/gerar-icone.js",
+    "app": "electron-builder --mac --dir && node scripts/instalar-app.js"
   },
   "author": "Lucas Chacon",
   "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
-    "electron": "^33.4.11"
+    "electron": "^44.11.6",
+    "electron-builder": "^25.1.8"
   },
   "dependencies": {
     "@lydell/node-pty": "^1.1.0",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/addon-web-links": "^0.11.0",
     "@xterm/addon-webgl": "^0.18.0",
-    "@xterm/xterm": "^5.5.0"
+    "@xterm/xterm": "^5.5.0",
+    "monaco-editor": "^0.52.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.0"
   },
   "allowScripts": {
-    "electron@33.4.11": true
+    "electron@44.11.6": true
   },
   "private": true,
   "repository": {
@@ -36,5 +42,44 @@
     "ascii",
     "claude-code",
     "macos"
-  ]
+  ],
+  "build": {
+    "appId": "io.github.chaconlucas.plexi",
+    "productName": "Plexi",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**",
+      "padrao/**",
+      "bin/**",
+      "package.json",
+      "node_modules/**",
+      "!node_modules/monaco-editor/{esm,dev,min-maps}/**",
+      "!node_modules/electron-builder/**",
+      "!**/*.map"
+    ],
+    "asarUnpack": [
+      "node_modules/@lydell/**"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "identity": null,
+      "extendInfo": {
+        "NSHumanReadableCopyright": "MIT · Lucas Chacon",
+        "LSApplicationCategoryType": "public.app-category.developer-tools"
+      }
+    }
+  }
 }

@@ -1,13 +1,16 @@
 #!/bin/sh
-# Avisa o Plexi que o Claude Code terminou ou está pedindo algo.
-# Uso nos hooks do Claude Code:  plexi-avisar pronto   (Stop)
-#                                plexi-avisar pede     (Notification)
-# Fora do Plexi (sem PLEXI_PAINEL) não faz nada.
+# Conta ao Plexi o que o Claude Code está fazendo (hooks do Claude Code).
+#   plexi-avisar inicio        SessionStart
+#   plexi-avisar trabalhando   UserPromptSubmit
+#   plexi-avisar pede          Notification (permissão ou esperando você)
+#   plexi-avisar pronto        Stop
+# Fora do Plexi (sem PLEXI_PAINEL) não faz nada. Nunca falha nem atrasa o Claude.
 [ -z "$PLEXI_PAINEL" ] && exit 0
 pasta="$HOME/.config/plexi/avisos"
-mkdir -p "$pasta"
-dados=$(cat 2>/dev/null)
+mkdir -p "$pasta" 2>/dev/null || exit 0
+dados=$(cat 2>/dev/null | head -c 20000)
 [ -z "$dados" ] && dados=null
-printf '{"painel":"%s","tipo":"%s","dados":%s}\n' "$PLEXI_PAINEL" "${1:-pede}" "$dados" > "$pasta/.$PLEXI_PAINEL-$$.tmp"
-mv "$pasta/.$PLEXI_PAINEL-$$.tmp" "$pasta/$PLEXI_PAINEL-$$.json"
+tmp="$pasta/.$PLEXI_PAINEL-$$.tmp"
+printf '{"painel":"%s","tipo":"%s","quando":%s,"dados":%s}\n' "$PLEXI_PAINEL" "${1:-pede}" "$(date +%s)" "$dados" > "$tmp" 2>/dev/null \
+  && mv "$tmp" "$pasta/$PLEXI_PAINEL-$$-$(date +%s).json" 2>/dev/null
 exit 0

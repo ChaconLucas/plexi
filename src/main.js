@@ -6,6 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const { execFile, execFileSync, spawn } = require('child_process');
 const pty = require('@lydell/node-pty');
+const extrasMain = require('./extras-main');
+const celular = require('./celular-servidor');
 
 // PLEXI_CASA / PLEXI_SOCKET: rodar uma cópia isolada (testes) sem mexer no Plexi do dia a dia.
 const CASA = process.env.PLEXI_CASA || path.join(os.homedir(), '.config', 'plexi');
@@ -17,6 +19,8 @@ const TMUX = ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux', '/usr/bin/tmux'].
 const SHELL = process.env.SHELL || '/bin/zsh';
 
 let janela = null;
+let extras = null;
+let servidorCelular = null;
 const ptys = new Map(); // id do painel -> pty do "tmux attach"
 
 // ---------- ambiente ----------
@@ -56,7 +60,7 @@ function prepararCasa() {
   migrarDaMesa();
   fs.mkdirSync(path.join(CASA, 'temas'), { recursive: true });
   fs.mkdirSync(path.join(CASA, 'avisos'), { recursive: true });
-  for (const f of ['tema.json', 'estilo.css', 'config.json', 'layouts.json', 'tmux.conf']) {
+  for (const f of ['tema.json', 'estilo.css', 'config.json', 'layouts.json', 'tmux.conf', 'favoritos.json']) {
     const destino = path.join(CASA, f);
     if (!fs.existsSync(destino)) fs.copyFileSync(path.join(PADRAO, f), destino);
   }
@@ -106,6 +110,7 @@ function lerTudo() {
     ['config', 'config.json', true],
     ['layouts', 'layouts.json', true],
     ['estilo', 'estilo.css', false],
+    ['favoritos', 'favoritos.json', true],
   ]) {
     try { r[chave] = ler(arquivo, json); } catch (e) { r.erros[chave] = e.message; }
   }
@@ -125,7 +130,7 @@ function listarTemas() {
 // Recarrega na hora quando qualquer arquivo da pasta muda (por pessoa, IA ou pelo próprio Plexi).
 const esperas = new Map();
 function vigiarCasa() {
-  const mapa = { 'tema.json': 'tema', 'config.json': 'config', 'layouts.json': 'layouts', 'estilo.css': 'estilo' };
+  const mapa = { 'tema.json': 'tema', 'config.json': 'config', 'layouts.json': 'layouts', 'estilo.css': 'estilo', 'favoritos.json': 'favoritos' };
   fs.watch(CASA, (_tipo, nome) => {
     if (!nome) return;
     if (mapa[nome]) {
@@ -133,7 +138,7 @@ function vigiarCasa() {
       esperas.set(nome, setTimeout(() => {
         try { enviar('config:mudou', mapa[nome], ler(nome, nome !== 'estilo.css'), null); }
         catch (e) { enviar('config:mudou', mapa[nome], null, e.message); }
-        if (nome === 'config.json') montarMenu();
+        if (nome === 'config.json') { montarMenu(); extras?.registrarAtalho(); }
       }, 120));
     }
   });
@@ -337,7 +342,7 @@ ipcMain.handle('servidores:desligar', async (_e, pid) => {
 // ---------- configuração vinda da janela ----------
 ipcMain.handle('config:ler', () => lerTudo());
 ipcMain.handle('config:gravar', (_e, nome, conteudo) => {
-  if (!['tema.json', 'config.json', 'layouts.json', 'estado.json', 'estilo.css'].includes(nome)) return false;
+  if (!['tema.json', 'config.json', 'layouts.json', 'estado.json', 'estilo.css', 'favoritos.json'].includes(nome)) return false;
   gravar(nome, typeof conteudo === 'string' ? conteudo : JSON.stringify(conteudo, null, 2) + '\n');
   return true;
 });
@@ -438,6 +443,11 @@ const ACOES = [
     ...Array.from({ length: 9 }, (_, i) => [`aba${i + 1}`, `Ir para a aba ${i + 1}`, `Cmd+${i + 1}`]), null,
     ['fecharAba', 'Fechar aba'],
   ]],
+  ['Ferramentas', [
+    ['agentes', 'Agentes'], ['buscar', 'Buscar em todos os terminais'], ['editor', 'Editor'], ['problemas', 'Problemas'], null,
+    ['favoritos', 'Comandos favoritos'], ['transmitir', 'Mandar para todos os painéis da aba'], ['modoFoco', 'Modo foco'], null,
+    ['celular', 'Ver no celular'],
+  ]],
   ['Plexi', [
     ['paleta', 'Paleta de comandos'], ['servidores', 'Servidores ligados'], ['layouts', 'Layouts'], ['salvarLayout', 'Salvar aba como layout'], null,
     ['fonteMaior', 'Aumentar fonte'], ['fonteMenor', 'Diminuir fonte'], ['fonteNormal', 'Fonte normal'],
@@ -511,7 +521,7 @@ function criarJanela() {
 
   // Teste: PLEXI_PRINT=/caminho.png tira um print da janela e (com PLEXI_PRINT_SAIR=1) fecha.
   if (process.env.PLEXI_PRINT) {
-    janela.webContents.on('console-message', (_e, nivel, msg, linha, origem) => console.log(`[janela ${nivel}] ${msg} (${path.basename(origem || '')}:${linha})`));
+    janela.webContents.on('console-message', (e, ...antigos) => { const m = e.message ?? antigos[1]; console.log(`[janela ${e.level ?? antigos[0]}] ${m}`); });
     // PLEXI_JS: código para rodar na janela antes do print (testes).
     if (process.env.PLEXI_JS) janela.webContents.once('did-finish-load', () => setTimeout(() => janela.webContents.executeJavaScript(process.env.PLEXI_JS).catch((e) => console.log('PLEXI_JS:', e.message)), 1500));
     janela.webContents.once('did-finish-load', () => setTimeout(async () => {
@@ -534,11 +544,14 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => { if (janela) { janela.show(); janela.focus(); } });
   app.whenReady().then(() => {
     prepararCasa();
+    extras = extrasMain.instalar({ tmux, janela: () => janela, ler, SHELL });
+    extras.registrarAtalho();
+    servidorCelular = celular.criar({ tmuxArgs: ['-L', SOCKET, '-f', CONF_TMUX], TMUX, ambiente, pty, ler, gravar, enviar });
     montarMenu();
     vigiarCasa();
     criarJanela();
     app.on('activate', () => { if (!janela) criarJanela(); });
   });
-  app.on('before-quit', () => { desligarPtys(); ia?.kill('SIGTERM'); });
+  app.on('before-quit', () => { desligarPtys(); ia?.kill('SIGTERM'); servidorCelular?.desligar(); });
   app.on('window-all-closed', () => app.quit());
 }

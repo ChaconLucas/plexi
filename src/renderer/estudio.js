@@ -179,26 +179,73 @@ function salvarModelo(ancora) {
   campo.focus();
 }
 
+// Monta as cores de um tema inteiro a partir de dois tons (h, h2) e de quanto cor (sat 0–100).
+function aplicarPaleta(t, h, h2, sat = 85, alfa = 0.62) {
+  const s1 = Math.max(12, Math.min(95, sat));
+  Object.assign(t.cores ||= {}, {
+    fundo: hsl(h, s1 * 0.6, 9, alfa), superficie: hsl(h, s1 * 0.55, 20, 0.45), superficieForte: hsl(h, s1 * 0.5, 15, 0.95), borda: hsl(h, s1, 75, 0.16),
+    texto: hsl(h, Math.min(100, s1), 97), textoSuave: hsl(h, s1 * 0.4, 72), destaque: hsl(h, s1, 70), destaque2: hsl(h2, s1, 68), foco: hsl(h2, s1, 68),
+  });
+  t.paineis = [0, 40, 80, 140, 200, 260, 300, 330].map((d) => hsl(h + d, Math.max(55, s1), 70));
+  t.terminal ||= {};
+  Object.assign(t.terminal.cores ||= {}, { fundo: hsl(h, s1 * 0.7, 6, alfa < 1 ? 0.55 : 1), texto: hsl(h, s1 * 0.7, 93), cursor: hsl(h2, s1, 68), selecao: hsl(h, s1, 70, 0.35) });
+  t.fundo ||= {};
+  t.fundo.gradienteCores = [hsl(h, s1, 35), hsl(h2, s1, 45), hsl(h, s1 * 0.6, 8)];
+  return t;
+}
+
 function sortearVisual() {
   const h = Math.floor(Math.random() * 360);
   const h2 = h + 30 + Math.floor(Math.random() * 60);
   const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
   const t = structuredClone(cfg.tema);
   t.nome = 'Sorteado';
-  Object.assign(t.cores ||= {}, {
-    fundo: hsl(h, 60, 9, 0.62), superficie: hsl(h, 55, 22, 0.42), superficieForte: hsl(h, 50, 20, 0.93), borda: hsl(h, 90, 75, 0.16),
-    texto: hsl(h, 100, 97), textoSuave: hsl(h, 35, 74), destaque: hsl(h, 88, 72), destaque2: hsl(h2, 90, 70), foco: hsl(h2, 90, 70),
-  });
-  t.paineis = [0, 40, 80, 140, 200, 260, 300, 330].map((d) => hsl(h + d, 85, 72));
-  Object.assign(t.terminal ||= {}, {});
-  Object.assign(t.terminal.cores ||= {}, { fundo: hsl(h, 70, 6, 0.55), texto: hsl(h, 70, 93), cursor: hsl(h2, 90, 70), selecao: hsl(h, 90, 70, 0.35) });
-  t.fundo = { ...(t.fundo || {}), ascii: sortear(['estrelas', 'matrix', 'ondas', 'chuva', 'neve', 'pontos', 'fogo', 'constelacao']), asciiOpacidade: 0.3 + Math.random() * 0.25, gradiente: Math.random() < 0.5, gradienteCores: [hsl(h, 80, 35), hsl(h2, 85, 45), hsl(h, 60, 8)] };
+  aplicarPaleta(t, h, h2, 88);
+  t.fundo = { ...(t.fundo || {}), ascii: sortear(['estrelas', 'matrix', 'ondas', 'chuva', 'neve', 'pontos', 'fogo', 'constelacao']), asciiOpacidade: 0.3 + Math.random() * 0.25, gradiente: Math.random() < 0.5 };
   t.movimento = { ...(t.movimento || {}), modelo: sortear(['suave', 'mola', 'deslizar', 'zoom', 'elastico', 'retro', 'glitch']) };
   t.ascii = { ...(t.ascii || {}), entrada: sortear(['decodificar', 'digitando', 'matrix', 'boot', 'explosao']), estilo: sortear(Object.keys(ASCII.ESTILOS)) };
   aplicarTema(t);
   gravarTema();
   gavetaPersonalizar();
   avisoRapido(`Sorteado: ${t.fundo.ascii}, ${t.movimento.modelo}, entrada ${t.ascii.entrada}`);
+}
+
+// Lê as cores da imagem de fundo e monta um tema com elas.
+async function temaDaImagem(caminho = ler('fundo.imagem', '')) {
+  if (!caminho) return avisoRapido('Escolha uma imagem primeiro');
+  const img = new Image();
+  img.src = encodeURI('file://' + caminho);
+  try { await img.decode(); } catch { return avisoRapido('Não consegui ler a imagem', { erro: true }); }
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, 64, 64);
+  const px = ctx.getImageData(0, 0, 64, 64).data;
+  const bins = new Array(36).fill(0);
+  let somaSat = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b] = [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (d < 0.06) continue;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let hh = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hh = (hh * 60 + 360) % 360;
+    const peso = s * (l > 0.15 && l < 0.85 ? 1 : 0.25);
+    bins[Math.floor(hh / 10)] += peso;
+    somaSat += s; n++;
+  }
+  if (!n) return avisoRapido('A imagem é quase sem cor: usei tons neutros');
+  const ordem = bins.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+  const h1 = ordem[0][1] * 10 + 5;
+  const segundo = ordem.find(([v, i]) => v > 0 && Math.min(Math.abs(i * 10 - h1), 360 - Math.abs(i * 10 - h1)) >= 30);
+  const h2 = segundo ? segundo[1] * 10 + 5 : h1 + 40;
+  const t = structuredClone(cfg.tema);
+  t.nome = 'Da imagem';
+  aplicarPaleta(t, h1, h2, Math.round((somaSat / n) * 100) + 15, ler('vidro.opacidade', 1) < 1 ? 0.62 : 0.88);
+  aplicarTema(t);
+  gravarTema();
+  gavetaPersonalizar();
+  avisoRapido('Tema montado com as cores da imagem');
 }
 
 // ---------- Fundo ----------
@@ -214,10 +261,11 @@ function estudioFundo() {
     el('div', 'linha', {},
       el('button', 'botao primario', { texto: imagem ? 'Trocar imagem' : 'Escolher imagem', onclick: async () => {
         const f = await plexi.escolherFundo();
-        if (f) { definir('fundo.imagem', f); if (ler('fundo.imagemOpacidade') === undefined) definir('fundo.imagemOpacidade', 0.45); gavetaPersonalizar(); }
+        if (f) { definir('fundo.imagem', f); if (ler('fundo.imagemOpacidade') === undefined) definir('fundo.imagemOpacidade', 0.45); gavetaPersonalizar(); avisoRapido('Imagem aplicada', { ms: 6000, acao: { rotulo: 'Usar as cores dela no tema', fazer: () => temaDaImagem(f) } }); }
       } }),
       imagem ? el('button', 'botao contorno', { texto: 'Tirar', onclick: () => { definir('fundo.imagem', ''); gavetaPersonalizar(); } }) : null,
     ),
+    imagem ? el('button', 'botao contorno', { texto: 'Montar o tema com as cores da imagem', style: { marginTop: '8px' }, onclick: () => temaDaImagem() }) : null,
     lista,
     slider('Opacidade', 'fundo.imagemOpacidade', 0, 1, 0.01, 0.4),
     slider('Desfoque', 'fundo.imagemDesfoque', 0, 40, 1, 0, 'px'),
@@ -341,7 +389,40 @@ function estudioTerminal() {
 function estudioMais() {
   const mudarConfig = (fn) => { fn(cfg.config); plexi.gravar('config.json', cfg.config); };
   const alt = (rotulo, ligado, fn) => el('label', 'alternar', { style: { margin: '6px 0' } }, el('input', '', { type: 'checkbox', checked: ligado, onchange: (e) => fn(e.target.checked) }), rotulo);
+  const s = cfg.config.sons || {};
+  const mudarSom = (fn) => mudarConfig((c) => { c.sons ||= {}; fn(c.sons); });
+  const volume = el('input', '', { type: 'range', min: 0, max: 1, step: 0.05, value: s.volume ?? 0.5 });
+  volume.addEventListener('change', () => mudarSom((x) => { x.volume = Number(volume.value); tocarSom(x.estilo, x.volume); }));
+  const j = cfg.config.janela || {};
+  const atalho = el('input', '', { type: 'text', value: j.atalhoGlobal || '', placeholder: 'ex.: Ctrl+Alt+Space', spellcheck: 'false' });
+  atalho.addEventListener('keydown', (e) => e.stopPropagation());
+  atalho.addEventListener('change', () => mudarConfig((c) => { c.janela ||= {}; c.janela.atalhoGlobal = atalho.value.trim(); }));
+  const comOMac = el('input', '', { type: 'checkbox' });
+  plexi.abrirComOMac().then((r) => { comOMac.checked = r.ligado; if (!r.empacotado) comOMac.title = 'Vale quando o Plexi estiver instalado como app'; });
+  comOMac.addEventListener('change', async () => { const r = await plexi.abrirComOMac(comOMac.checked); comOMac.checked = r.ligado; });
+  const placa = cfg.config.terminal?.placaDeVideo ?? 'auto';
   return [
+    h3('Sons'),
+    alt('Tocar um som quando o Claude termina ou pede você', !!s.ligado, (v) => mudarSom((x) => { x.ligado = v; })),
+    el('div', 'chips', {}, ...Object.entries(SONS).map(([k, r]) => el('button', `chip${(s.estilo || 'sino') === k ? ' ativo' : ''}`, { texto: r, onclick: (e) => {
+      e.currentTarget.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.remove('ativo'));
+      e.currentTarget.classList.add('ativo');
+      tocarSom(k, s.volume ?? 0.5);
+      mudarSom((x) => { x.estilo = k; });
+    } }))),
+    el('div', 'controle', {}, el('label', '', { texto: 'Volume' }), volume, el('span')),
+    alt('Quando termina', s.terminou !== false, (v) => mudarSom((x) => { x.terminou = v; })),
+    alt('Quando pede permissão', s.pede !== false, (v) => mudarSom((x) => { x.pede = v; })),
+    h3('Janela'),
+    el('label', 'alternar', { style: { margin: '6px 0' } }, comOMac, 'Abrir junto com o Mac'),
+    el('div', 'controle', {}, el('label', '', { texto: 'Atalho global' }), atalho, el('span')),
+    dica('Chama ou esconde o Plexi de qualquer app. Deixe vazio para desligar.'),
+    alt('Descer do topo da tela (estilo Quake)', !!j.estiloQuake, (v) => mudarConfig((c) => { c.janela ||= {}; c.janela.estiloQuake = v; })),
+    h3('Editor'),
+    alt('⌘-clique em arquivo:linha abre no VS Code (em vez do editor do Plexi)', !!cfg.config.editor?.abrirNoVSCode, (v) => mudarConfig((c) => { c.editor ||= {}; c.editor.abrirNoVSCode = v; })),
+    h3('Desempenho'),
+    dica('Placa de vídeo nos terminais: bem mais leve com muita saída. No automático, liga quando o fundo do terminal é opaco.'),
+    el('div', 'chips', {}, ...[['auto', 'Automático'], [true, 'Sempre'], [false, 'Nunca']].map(([v, r]) => el('button', `chip${placa === v ? ' ativo' : ''}`, { texto: r, onclick: () => { mudarConfig((c) => { c.terminal.placaDeVideo = v; }); setTimeout(() => { for (const x of vivos.values()) ajustarRenderizador(x); gavetaPersonalizar(); }, 50); } }))),
     h3('Avisos'),
     alt('Notificação do Mac quando o Claude termina', cfg.config.avisos?.notificacaoDoMac !== false, (v) => mudarConfig((c) => { c.avisos.notificacaoDoMac = v; })),
     alt('Contador de avisos no Dock', cfg.config.avisos?.contadorNoDock !== false, (v) => mudarConfig((c) => { c.avisos.contadorNoDock = v; contarAvisos(); })),
