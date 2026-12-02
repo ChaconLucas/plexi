@@ -1,6 +1,6 @@
 {
   "name": "plexi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plexi: vários terminais juntos num app de vidro. Sessões que não morrem (tmux), layouts, servidores ligados, avisos do Claude Code e visual 100% personalizável, com ASCII e animações.",
   "main": "src/main.js",
   "scripts": {

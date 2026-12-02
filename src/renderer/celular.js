@@ -29,8 +29,9 @@ function retratoParaCelular() {
 }
 
 let esperaPublicar;
+// Publica sempre: o Mac só repassa se houver um celular conectado (página, app direto ou pela conta).
 window.publicarCelular = () => {
-  if (!celular.ligado) return;
+  if (document.hidden && !celular.ligado && !conta?.entrou) return;
   clearTimeout(esperaPublicar);
   esperaPublicar = setTimeout(() => plexi.celularPublicar(retratoParaCelular()), 150);
 };
@@ -86,7 +87,9 @@ async function gavetaCelular() {
       el('h3', '', { texto: 'Abra no celular' }),
       el('div', 'qr', {}, el('img', '', { src: celular.qr, alt: 'QR code para abrir o Plexi no celular' })),
       el('p', 'dica', { texto: 'Aponte a câmera para o QR code. O link já leva a chave secreta e o celular fica lembrado.' }),
+      celular.avisoHttps ? el('p', 'dica', { texto: celular.avisoHttps }) : null,
       el('div', 'linha', {},
+        celular.seguro ? el('span', 'etiqueta cor', { texto: 'HTTPS' }) : null,
         el('code', 'url-celular', { texto: celular.urlCurta }),
         el('button', 'botao contorno', { texto: 'Copiar link', onclick: () => { plexi.copiar(celular.url); avisoRapido('Link copiado (com a chave)'); } })),
       el('h3', '', { texto: `Conectados agora (${(celular.aparelhos || []).length})` }),

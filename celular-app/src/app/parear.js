@@ -16,7 +16,7 @@ function lerLink(texto) {
     const b64 = d.replace(/-/g, '+').replace(/_/g, '/');
     const json = JSON.parse(encodeUTF8(decodeBase64(b64 + '='.repeat((4 - (b64.length % 4)) % 4))));
     if (json.v !== 1 || !/^[A-Za-z0-9+/]{43}=$/.test(json.chave)) return null;
-    return { chave: json.chave, nome: json.mac || 'Mac', token: json.token, host: json.host, porta: json.porta, rede: json.rede, relay: json.relay, login: json.login };
+    return { chave: json.chave, nome: json.mac || 'Mac', token: json.token, host: json.host, porta: json.porta, rede: json.rede, tls: !!json.tls, relay: json.relay, login: json.login };
   } catch { return null; }
 }
 

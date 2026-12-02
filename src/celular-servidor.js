@@ -2,13 +2,14 @@
 // Só liga quando a pessoa pede, exige um token secreto e escuta no IP do Tailscale (ou da rede local).
 const { ipcMain, app } = require('electron');
 const http = require('http');
+const https = require('https');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const QR = require('qrcode');
-const { execFileSync } = require('child_process');
+const { execFileSync, execFile } = require('child_process');
 const { criarSessao } = require('./ponte/sessao');
 const { criarAparelhos } = require('./ponte/aparelhos');
 const { criarPar } = require('./ponte/par');
@@ -35,6 +36,36 @@ function enderecos() {
     }
   }
   return saida;
+}
+
+// ---------- certificado HTTPS do Tailscale (nome *.ts.net) ----------
+const CLI_TAILSCALE = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/opt/homebrew/bin/tailscale', '/usr/local/bin/tailscale'].find((c) => fs.existsSync(c));
+const rodarTs = (args, tempo = 8000) => new Promise((res) => {
+  if (!CLI_TAILSCALE) return res(null);
+  execFile(CLI_TAILSCALE, args, { timeout: tempo, maxBuffer: 4 * 1024 * 1024 }, (erro, saida, err) => res(erro ? { erro: (err || erro.message).trim() } : { saida }));
+});
+async function infoTailscale() {
+  const r = await rodarTs(['status', '--json']);
+  if (!r?.saida) return null;
+  try {
+    const d = JSON.parse(r.saida);
+    return { nome: String(d.Self?.DNSName || '').replace(/\.$/, ''), https: Array.isArray(d.CertDomains) && d.CertDomains.length > 0 };
+  } catch { return null; }
+}
+async function certificadoTailscale(pasta) {
+  // Teste local (só fora do app instalado): PLEXI_CERT_TESTE=<pasta com ts.crt, ts.key e nome.txt>.
+  if (process.env.PLEXI_CERT_TESTE && !app.isPackaged) {
+    const d = process.env.PLEXI_CERT_TESTE;
+    try { return { nome: fs.readFileSync(path.join(d, 'nome.txt'), 'utf8').trim(), cert: fs.readFileSync(path.join(d, 'ts.crt')), key: fs.readFileSync(path.join(d, 'ts.key')) }; } catch { return null; }
+  }
+  const ts = await infoTailscale();
+  if (!ts?.nome || !ts.https) return { semHttps: true, nome: ts?.nome };
+  const crt = path.join(pasta, 'tailscale.crt');
+  const key = path.join(pasta, 'tailscale.key');
+  const r = await rodarTs(['cert', '--cert-file', crt, '--key-file', key, ts.nome], 60000);
+  if (r?.erro) return { semHttps: true, nome: ts.nome, erro: r.erro };
+  try { fs.chmodSync(key, 0o600); } catch {}
+  try { return { nome: ts.nome, cert: fs.readFileSync(crt), key: fs.readFileSync(key) }; } catch { return { semHttps: true, nome: ts.nome }; }
 }
 
 function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
@@ -119,6 +150,7 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
 
   ipcMain.on('celular:estado', (_e, snap) => {
     snapshot = snap;
+    if (!sessoes.size && !aparelhos.comPush().length) return;
     espalhar({ tipo: 'estado', ...snapshot, somenteLeitura: !!configCelular().somenteLeitura });
     notificarMudancas(snap);
   });
@@ -140,16 +172,22 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     if (!host) return { erro: rede === 'tailscale' ? 'Não achei o Tailscale ligado neste Mac. Ligue o Tailscale ou escolha "rede de casa".' : 'Não achei a rede local (Wi-Fi ou cabo).' };
     const porta = Number(c.porta) || 4780;
     const token = c.token;
-    const hostValido = `${host}:${porta}`;
-    const origemValida = `http://${hostValido}`;
+    // Pelo Tailscale, tenta HTTPS com o certificado do nome *.ts.net (se estiver liberado no painel do Tailscale).
+    const cert = rede === 'tailscale' && c.https !== false ? await certificadoTailscale(app.getPath('userData')) : null;
+    const seguro = !!(cert?.cert && cert?.key);
+    const nomeHost = seguro ? cert.nome : host;
+    avisoHttps = rede === 'tailscale' && !seguro ? (cert?.erro ? `HTTPS: ${cert.erro}` : 'Para HTTPS, ligue "HTTPS Certificates" em login.tailscale.com/admin/dns e desligue/ligue de novo.') : '';
+    const hostValido = `${nomeHost}:${porta}`;
+    const origemValida = `${seguro ? 'https' : 'http'}://${hostValido}`;
     const somenteLeitura = !!c.somenteLeitura;
     const CABECALHOS = {
       'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ws://${hostValido}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ${seguro ? 'wss' : 'ws'}://${hostValido}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      ...(seguro ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     };
 
-    servidor = http.createServer((req, res) => {
+    const tratar = (req, res) => {
       const ip = ipDe(req);
       // Só aceita o endereço certo (bloqueia DNS rebinding) e só métodos de leitura.
       if (req.headers.host !== hostValido || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(400); return res.end(); }
@@ -158,7 +196,7 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
       const { daUrl, cookie } = tokenDe(req);
       if (url.pathname === '/' && daUrl) {
         if (!igual(daUrl, token)) { errou(ip); res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Chave errada.'); }
-        res.writeHead(302, { ...CABECALHOS, 'Set-Cookie': `plexi_t=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 24 * 3600}`, Location: '/' });
+        res.writeHead(302, { ...CABECALHOS, 'Set-Cookie': `plexi_t=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 24 * 3600}${seguro ? '; Secure' : ''}`, Location: '/' });
         return res.end();
       }
       if (!igual(cookie, token)) { if (cookie) errou(ip); res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Plexi: abra pelo QR code do app.'); }
@@ -169,7 +207,8 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
         res.writeHead(200, { ...CABECALHOS, 'Content-Type': arq[1] });
         res.end(dados);
       });
-    });
+    };
+    servidor = seguro ? https.createServer({ key: cert.key, cert: cert.cert, minVersion: 'TLSv1.2' }, tratar) : http.createServer(tratar);
 
     wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
     servidor.on('upgrade', (req, socket, head) => {
@@ -197,8 +236,8 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     if (limite > 0) desligarEm = setInterval(() => {
       if (clientes.size === 0 && Date.now() - ultimoUso > limite * 60 * 1000) { desligar(); enviar('celular:alerta', `Ver no celular desligou sozinho: ${limite} min sem uso.`); }
     }, 30 * 1000);
-    const url = `http://${host}:${porta}/?t=${token}`;
-    info = { url, urlCurta: `http://${host}:${porta}`, rede, host, porta, qr: await QR.toDataURL(url, { margin: 1, width: 320, color: { dark: '#1A0B2EFF', light: '#FFFFFFFF' } }) };
+    const url = `${origemValida}/?t=${token}`;
+    info = { url, urlCurta: origemValida, rede, host: nomeHost, porta, seguro, ip: host, qr: await QR.toDataURL(url, { margin: 1, width: 320, color: { dark: '#1A0B2EFF', light: '#FFFFFFFF' } }) };
     return estadoAtual();
   }
 
@@ -237,10 +276,11 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
     return estadoAtual();
   }
 
+  let avisoHttps = '';
   const estadoAtual = () => {
     const c = configCelular();
     return { ligado: !!servidor, ...(info || {}), clientes: clientes.size, aparelhos: [...clientes.values()], enderecos: enderecos(),
-      rede: info?.rede || c.rede || 'tailscale', somenteLeitura: !!c.somenteLeitura, desligarSemUsoMin: c.desligarSemUsoMin ?? 60 };
+      rede: info?.rede || c.rede || 'tailscale', avisoHttps, somenteLeitura: !!c.somenteLeitura, desligarSemUsoMin: c.desligarSemUsoMin ?? 60 };
   };
 
   ipcMain.handle('celular:ligar', async () => { try { return await ligar(); } catch (e) { return { erro: e.code === 'EADDRINUSE' ? 'A porta já está em uso. Troque celular.porta no config.json.' : e.message }; } });
@@ -270,7 +310,7 @@ function criar({ tmuxArgs, TMUX, ambiente, pty, ler, gravar, enviar }) {
   ipcMain.handle('aparelhos:responder', (_e, chave, sim) => aparelhos.responder(String(chave), !!sim));
   ipcMain.handle('aparelhos:parear', async () => {
     const r = conta.resumo();
-    const direto = servidor && info ? { host: info.host, porta: info.porta, rede: info.rede } : null;
+    const direto = servidor && info ? { host: info.host, porta: info.porta, rede: info.rede, ...(info.seguro ? { tls: true } : {}) } : null;
     if (!direto && !(r.entrou && r.relay)) return { erro: 'Ligue o "Ver no celular" (rede) ou entre com o GitHub (relay) antes de parear.' };
     const p = aparelhos.novoPareamento();
     const dados = { v: 1, mac: nomeDoMac(), chave: aparelhos.identidade().pub, token: p.token, ...(direto || {}), ...(r.entrou && r.relay ? { relay: r.relay, login: r.login } : {}) };

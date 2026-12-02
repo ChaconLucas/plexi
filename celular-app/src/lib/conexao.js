@@ -85,7 +85,7 @@ async function iniciar(c) {
   // 1) direto pela rede, se o QR trouxe endereço
   if (c.mac.host && c.mac.porta) {
     const ok = await new Promise((resolver) => {
-      const ws = new WebSocket(`ws://${c.mac.host}:${c.mac.porta}/app`);
+      const ws = new WebSocket(`${c.mac.tls ? 'wss' : 'ws'}://${c.mac.host}:${c.mac.porta}/app`);
       const tempo = setTimeout(() => { try { ws.close(); } catch {} resolver(false); }, 4000);
       ws.onopen = () => { clearTimeout(tempo); c.via = 'rede'; ws.send(ola()); resolver(true); };
       ws.onerror = () => { clearTimeout(tempo); resolver(false); };
