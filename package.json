@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "icone": "electron scripts/gerar-icone.js",
-    "app": "electron-builder --mac --dir && node scripts/instalar-app.js"
+    "app": "electron-builder --mac --dir && node scripts/instalar-app.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "author": "Lucas Chacon",
   "license": "MIT",

@@ -5,6 +5,23 @@ const fs = require('fs');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
 
+// O editor só mexe dentro da pasta pessoal e nunca nas pastas de chaves e senhas.
+const PROIBIDAS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', '.git-credentials',
+  'Library/Keychains', 'Library/Cookies', 'Library/Application Support/Google/Chrome', 'Library/Mail', 'Library/Messages',
+  '.config/gh', '.config/gcloud', '.password-store'];
+function criarPermitido(casa) {
+  const raiz = fs.realpathSync(casa);
+  const proibidas = PROIBIDAS.map((p) => path.join(raiz, p));
+  return (caminho) => {
+    if (typeof caminho !== 'string' || !path.isAbsolute(caminho)) return null;
+    let real;
+    try { real = fs.realpathSync(caminho); } catch { real = path.resolve(caminho); }
+    if (real !== raiz && !real.startsWith(raiz + path.sep)) return null;
+    if (proibidas.some((p) => real === p || real.startsWith(p + path.sep))) return null;
+    return real;
+  };
+}
+
 function instalar({ tmux, janela, ler, SHELL }) {
   const rodar = (cmd, args, opcoes = {}) => new Promise((res) => {
     execFile(cmd, args, { timeout: 4000, maxBuffer: 16 * 1024 * 1024, ...opcoes }, (erro, saida) => res({ ok: !erro, saida: saida || '' }));
@@ -48,18 +65,7 @@ function instalar({ tmux, janela, ler, SHELL }) {
 
   // ---------- arquivos (IDE leve) ----------
   // O editor só mexe dentro da pasta pessoal e nunca nas pastas de chaves e senhas.
-  const CASA_USUARIO = fs.realpathSync(os.homedir());
-  const PROIBIDAS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', '.git-credentials',
-    'Library/Keychains', 'Library/Cookies', 'Library/Application Support/Google/Chrome', 'Library/Mail', 'Library/Messages',
-    '.config/gh', '.config/gcloud', '.password-store'].map((p) => path.join(CASA_USUARIO, p));
-  function permitido(caminho) {
-    if (typeof caminho !== 'string' || !path.isAbsolute(caminho)) return null;
-    let real;
-    try { real = fs.realpathSync(caminho); } catch { real = path.resolve(caminho); }
-    if (real !== CASA_USUARIO && !real.startsWith(CASA_USUARIO + path.sep)) return null;
-    if (PROIBIDAS.some((p) => real === p || real.startsWith(p + path.sep))) return null;
-    return real;
-  }
+  const permitido = criarPermitido(os.homedir());
   const negado = { erro: 'O editor do Plexi não abre esse lugar (fora da sua pasta ou com chaves e senhas).' };
   const OCULTAR = new Set(['.git', 'node_modules', '.next', 'dist', 'build', '.turbo', '.cache', 'coverage', '.DS_Store', '__pycache__', '.venv', 'Pods', '.expo']);
   ipcMain.handle('arquivo:listar', async (_e, pasta) => {
@@ -108,6 +114,23 @@ function instalar({ tmux, janela, ler, SHELL }) {
     spawn(SHELL, ['-lc', 'code -g "$PLEXI_ALVO" || open -a "Visual Studio Code" "$PLEXI_ARQ"'], { env: { ...process.env, PLEXI_ALVO: alvo, PLEXI_ARQ: caminho }, detached: true, stdio: 'ignore' }).unref();
   });
 
+  // ---------- versão nova no GitHub ----------
+  const maior = (a, b) => {
+    const pa = String(a).replace(/^v/, '').split('.').map(Number);
+    const pb = String(b).replace(/^v/, '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+    return false;
+  };
+  ipcMain.handle('sistema:versaoNova', async () => {
+    try {
+      const r = await fetch('https://api.github.com/repos/ChaconLucas/plexi/releases/latest', { headers: { 'User-Agent': 'plexi', Accept: 'application/vnd.github+json' } });
+      if (!r.ok) return null;
+      const rel = await r.json();
+      if (!/^v?\d+\.\d+\.\d+$/.test(rel.tag_name || '') || !/^https:\/\/github\.com\/ChaconLucas\/plexi\//.test(rel.html_url || '')) return null;
+      return maior(rel.tag_name, app.getVersion()) ? { versao: rel.tag_name.replace(/^v/, ''), url: rel.html_url } : null;
+    } catch { return null; }
+  });
+
   // ---------- abrir com o Mac ----------
   ipcMain.handle('sistema:abrirComOMac', (_e, ligar) => {
     if (typeof ligar === 'boolean') app.setLoginItemSettings({ openAtLogin: ligar });
@@ -139,4 +162,4 @@ function instalar({ tmux, janela, ler, SHELL }) {
   return { registrarAtalho };
 }
 
-module.exports = { instalar };
+module.exports = { instalar, criarPermitido };

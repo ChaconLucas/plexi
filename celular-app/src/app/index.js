@@ -3,6 +3,9 @@ import { ScrollView, Text, View, Pressable } from 'react-native';
 import { router, useFocusEffect, Stack } from 'expo-router';
 import { macsSalvos, contaSalva, salvarMac } from '../lib/armazem';
 import { ouvirRelay } from '../lib/conexao';
+import { versaoNova } from '../lib/versao';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 import { Botao, Cartao, Dica, Secao, e } from '../lib/ui';
 import { cor } from '../lib/tema';
 
@@ -12,6 +15,8 @@ export default function Inicio() {
   const [relay, setRelay] = useState({ estado: 'desligado', presenca: [] });
   useFocusEffect(useCallback(() => { macsSalvos().then(setMacs); contaSalva().then(setConta); }, []));
   useEffect(() => ouvirRelay(setRelay), []);
+  const [nova, setNova] = useState(null);
+  useEffect(() => { versaoNova().then(setNova); }, []);
 
   // Macs online pela conta que ainda não estão salvos aparecem também.
   const online = new Set(relay.presenca.filter((a) => a.papel === 'mac').map((a) => a.chave));
@@ -22,6 +27,12 @@ export default function Inicio() {
     <View style={e.tela}>
       <Stack.Screen options={{ headerRight: () => <Pressable onPress={() => router.push('/ajustes')} hitSlop={12}><Text style={{ color: cor.destaque, fontSize: 16 }}>Ajustes</Text></Pressable> }} />
       <ScrollView contentContainerStyle={e.rolagem}>
+        {nova ? (
+          <Cartao onPress={() => Linking.openURL(nova.url)} estilo={{ borderColor: 'rgba(91,141,239,0.5)' }}>
+            <Text style={[e.texto, { fontWeight: '600' }]}>Plexi {nova.versao} disponível</Text>
+            <Dica>{Platform.OS === 'android' ? 'Toque para baixar o APK novo.' : 'Toque para ver as novidades.'}</Dica>
+          </Cartao>
+        ) : null}
         {!macs.length && !daConta.length ? (
           <>
             <Text style={[e.titulo, { marginTop: 8 }]}>Seus terminais no bolso</Text>

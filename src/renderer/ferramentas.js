@@ -400,3 +400,18 @@ function novaAbaComShell(caminho) {
   novaAba();
   cfg.config.terminal.shellPadrao = anterior;
 }
+
+// =====================================================================
+// Versão nova na Release do GitHub
+// =====================================================================
+let versaoAvisada = '';
+async function procurarVersaoNova(manual = false) {
+  if (!manual && cfg.config.atualizacoes?.procurar === false) return;
+  const r = await plexi.versaoNova();
+  if (!r) { if (manual) avisoRapido('Você já está na versão mais nova'); return; }
+  if (r.versao === versaoAvisada && !manual) return;
+  versaoAvisada = r.versao;
+  avisoRapido(`Plexi ${r.versao} disponível`, { ms: 12000, acao: { rotulo: 'Ver', fazer: () => plexi.abrirLink(r.url) } });
+}
+extras.aoIniciar.push(() => { setTimeout(procurarVersaoNova, 15000); setInterval(procurarVersaoNova, 12 * 60 * 60 * 1000); });
+extras.itensPaleta.push(() => [{ grupo: 'Plexi', texto: 'Procurar versão nova', fazer: () => procurarVersaoNova(true) }]);

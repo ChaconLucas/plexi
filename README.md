@@ -71,6 +71,12 @@ npm install
 npm run app     # gera o Plexi.app e instala em /Applications (ou: npm start)
 ```
 
+Testes (cifra, pareamento, relay, travas do editor e leitura de erros):
+
+```sh
+npm test
+```
+
 App do celular (Android):
 
 ```sh

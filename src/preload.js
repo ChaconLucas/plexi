@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('plexi', {
   // sistema
   abrirComOMac: (ligar) => ipcRenderer.invoke('sistema:abrirComOMac', ligar),
   shells: () => ipcRenderer.invoke('sistema:shells'),
+  versaoNova: () => ipcRenderer.invoke('sistema:versaoNova'),
   // celular
   celularLigar: () => ipcRenderer.invoke('celular:ligar'),
   celularDesligar: () => ipcRenderer.invoke('celular:desligar'),
