@@ -94,5 +94,8 @@
       "loadBrowserProcessSpecificV8Snapshot": false,
       "grantFileProtocolExtraPrivileges": true
     }
+  },
+  "overrides": {
+    "minimatch@>=7.4.0 <11.0.8": "11.0.8"
   }
 }

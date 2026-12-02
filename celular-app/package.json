@@ -33,5 +33,10 @@
     "ios": "npm run preparar && expo run:ios",
     "apk": "npm run preparar && node scripts/gerar-apk.js"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.8"
+    }
+  }
 }

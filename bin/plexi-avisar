@@ -6,7 +6,9 @@
 #   plexi-avisar pronto        Stop
 # Fora do Plexi (sem PLEXI_PAINEL) não faz nada. Nunca falha nem atrasa o Claude.
 [ -z "$PLEXI_PAINEL" ] && exit 0
-pasta="$HOME/.config/plexi/avisos"
+# Pasta de avisos do Plexi que abriu este terminal (só aceita dentro da pasta pessoal).
+pasta="${PLEXI_AVISOS:-$HOME/.config/plexi/avisos}"
+case "$pasta" in "$HOME"/*|/private/tmp/*|/tmp/*) ;; *) exit 0 ;; esac
 mkdir -p "$pasta" 2>/dev/null || exit 0
 dados=$(cat 2>/dev/null | head -c 20000)
 [ -z "$dados" ] && dados=null

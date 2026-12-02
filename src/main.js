@@ -243,7 +243,7 @@ ipcMain.handle('pty:abrir', async (_e, { id, pasta, comando, cols, rows, shell }
   rows = Math.max(5, rows || 24);
   if (!existe) {
     const login = escolhido && escolhido.nome !== 'elvish' ? ['-l'] : [];
-    const r = await tmux(['new-session', '-d', '-s', id, '-c', dir, '-x', String(cols), '-y', String(rows), '-e', `PLEXI_PAINEL=${id}`,
+    const r = await tmux(['new-session', '-d', '-s', id, '-c', dir, '-x', String(cols), '-y', String(rows), '-e', `PLEXI_PAINEL=${id}`, '-e', `PLEXI_AVISOS=${path.join(CASA, 'avisos')}`,
       ...(escolhido ? ['-e', `SHELL=${escolhido.caminho}`, escolhido.caminho, ...login] : [])]);
     if (!r.ok) return { erro: r.erro };
     if (comando) await tmux(['send-keys', '-t', `=${id}:`, comando, 'Enter']);
